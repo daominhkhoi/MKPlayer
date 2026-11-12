@@ -1,0 +1,208 @@
+<UserControl x:Class="MKPlayer.LibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:MKPlayer"
+             Foreground="{DynamicResource TextBrush}">
+    <UserControl.Resources>
+        <Style x:Key="TileButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Margin" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource StrokeBrush}" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Card" Property="Effect" Value="{DynamicResource HoverGlow}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource HighlightBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="PosterTile">
+            <Button Style="{StaticResource TileButton}" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}">
+                <StackPanel>
+                    <Grid Height="128">
+                        <Border Background="{DynamicResource SurfaceBrush}">
+                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="34" Foreground="{DynamicResource MutedBrush}"/>
+                        </Border>
+                        <Image Stretch="UniformToFill" Loaded="ArtworkLoaded" Unloaded="ArtworkUnloaded" DataContextChanged="ArtworkChanged"/>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" CornerRadius="6" Padding="7,2" Background="#B0000000">
+                            <TextBlock Text="{Binding Badge}" FontSize="11" Foreground="White"/>
+                        </Border>
+                        <Border VerticalAlignment="Bottom" Height="4" Background="#80000000" Visibility="{Binding HasProgress, Converter={StaticResource VisibleIf}}">
+                            <Border HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" Width="{Binding ProgressWidth}"/>
+                        </Border>
+                    </Grid>
+                    <StackPanel Margin="10,8,10,10">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="ListTile">
+            <Button Style="{StaticResource TileButton}" Margin="0,3" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}">
+                <DockPanel Margin="12,8">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="20" Width="36" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="RowPanel"><UniformGrid Rows="1" Columns="{Binding Columns}"/></ItemsPanelTemplate>
+    </UserControl.Resources>
+
+    <Grid Background="{DynamicResource WindowBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="270"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT: persistent folder navigation -->
+        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0" Padding="14">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,4,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Tag="&#xE710;" Content="Thêm" Margin="0" Click="AddFolderClicked"
+                            local:Help.Text="Thêm thư mục|Lưu một thư mục video vào thư viện. Tệp gốc không bị thay đổi."/>
+                    <TextBlock Text="Thư mục đã lưu" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <ProgressBar x:Name="ScanProgress" Height="4" IsIndeterminate="True" Visibility="Collapsed" Margin="0,0,0,8" Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource StrokeBrush}" BorderThickness="0"/>
+                    <TextBlock x:Name="ScanStatus" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" Text="Thêm thư mục để bắt đầu."/>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button x:Name="ScanButton" Tag="&#xE721;" Content="Quét thông minh" Click="ScanSelected" Margin="0,0,6,6"
+                                local:Help.Text="Quét thông minh|Tìm video, nhận diện phim lẻ, phim bộ và tự động nhóm các tập liên quan. Chỉ đọc lại tệp mới hoặc đã thay đổi."/>
+                        <Button x:Name="CancelScanButton" Style="{StaticResource DangerButton}" Content="Hủy quét" Click="CancelScan" Visibility="Collapsed" Margin="0,0,6,6"
+                                local:Help.Text="Hủy quét|Dừng quét. Các lô đã ghi vẫn được giữ."/>
+                    </WrapPanel>
+                    <WrapPanel x:Name="FolderActions">
+                        <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Click="RefreshFolder" local:Help.Text="Làm mới thư mục|Quét lại riêng thư mục đang chọn."/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE838;" Click="OpenInExplorer" local:Help.Text="Mở trong File Explorer|Mở thư mục đang chọn trong Windows."/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE71B;" Click="ReconnectFolder" local:Help.Text="Kết nối lại thư mục|Thư mục đã chuyển chỗ hoặc đổi ổ? Chọn vị trí mới, tiến độ được giữ."/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Foreground="{DynamicResource DangerBrush}" Click="RemoveFolder"
+                                local:Help.Text="Gỡ khỏi thư viện|Bỏ lưu thư mục. KHÔNG xóa video trên máy, lịch sử xem được giữ."/>
+                    </WrapPanel>
+                </StackPanel>
+                <ListBox x:Name="Folders" SelectionChanged="FolderChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Thư mục đã lưu">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="2,4">
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" Width="28" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="None"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- CENTER: collections -->
+        <DockPanel Grid.Column="1" Margin="20,16,12,12">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ComboBox x:Name="ProfilePicker" Width="160" DisplayMemberPath="Label" SelectionChanged="ProfileChanged" AutomationProperties.Name="Hồ sơ xem"
+                              local:Help.Text="Hồ sơ xem|Mỗi hồ sơ có tiến độ và danh sách tiếp tục xem riêng."/>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE8FA;" Click="NewProfile" local:Help.Text="Hồ sơ mới|Tạo hồ sơ xem cục bộ, không cần tài khoản."/>
+                </StackPanel>
+                <TextBlock x:Name="Heading" Text="Thư viện" Style="{StaticResource PageTitle}"/>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ComboBox x:Name="SortPicker" Width="150" SelectionChanged="FilterChanged" AutomationProperties.Name="Sắp xếp" local:Help.Text="Sắp xếp|Theo tên, xem gần nhất, mới thêm hoặc thời lượng."/>
+                    <RadioButton x:Name="GridMode" Style="{StaticResource SegmentButton}" Tag="&#xE80A;" GroupName="LibView" Margin="8,0,0,0" Checked="ViewChanged" local:Help.Text="Dạng lưới|Hiển thị poster lớn."/>
+                    <RadioButton x:Name="ListMode" Style="{StaticResource SegmentButton}" Tag="&#xE8FD;" GroupName="LibView" Checked="ViewChanged" local:Help.Text="Dạng danh sách|Hiển thị gọn, nhiều mục hơn."/>
+                </StackPanel>
+                <TextBox x:Name="Query" Tag="Tìm phim, tập hoặc series…" TextChanged="FilterChanged" Margin="0,0,12,0" AutomationProperties.Name="Tìm trong thư viện"
+                         local:Help.Text="Tìm trong thư viện|Tìm theo tên phim, tên tập hoặc tên series."/>
+            </DockPanel>
+            <WrapPanel x:Name="Segments" DockPanel.Dock="Top" Margin="0,0,0,8">
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Tất cả" Tag="&#xE8F1;" IsChecked="True" Checked="FilterChanged"/>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Phim lẻ" Tag="&#xE714;" Checked="FilterChanged"/>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Phim bộ" Tag="&#xE8A9;" Checked="FilterChanged"/>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Thư mục" Tag="&#xE8B7;" Checked="FilterChanged"/>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Đang xem" Tag="&#xE768;" Checked="FilterChanged"/>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Đã xem" Tag="&#xE73E;" Checked="FilterChanged"/>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Cần xác nhận" Tag="&#xE9CE;" Checked="FilterChanged"
+                             local:Help.Text="Cần xác nhận|Các mục nhận diện chưa chắc chắn. Mở để xác nhận phim lẻ hoặc phim bộ."/>
+            </WrapPanel>
+            <Grid>
+                <ListBox x:Name="Results" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Kết quả thư viện">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Focusable" Value="False"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding Items}" ItemsPanel="{StaticResource RowPanel}">
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Setter Property="ItemTemplate" Value="{StaticResource ListTile}"/>
+                                        <Style.Triggers><DataTrigger Binding="{Binding Poster}" Value="True"><Setter Property="ItemTemplate" Value="{StaticResource PosterTile}"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Visibility="Collapsed">
+                    <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock x:Name="EmptyText" Text="Thư viện đang trống" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+                    <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Text="Thêm thư mục chứa phim. MK Player sẽ tự nhận diện phim lẻ, phim bộ và nhóm các tập."/>
+                    <Button Style="{StaticResource AccentButton}" Tag="&#xE710;" Content="Thêm thư mục" HorizontalAlignment="Center" Margin="0,14,0,0" Click="AddFolderClicked"/>
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- RIGHT: details of selected item -->
+        <Border x:Name="Details" Grid.Column="2" Width="340" Visibility="Collapsed" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1,0,0,0">
+            <DockPanel Margin="16">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="12" Content="&#xE711;" Click="CloseDetails" local:Help.Text="Đóng chi tiết"/>
+                    <TextBlock x:Name="DetailKind" Foreground="{DynamicResource AccentBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock x:Name="DetailTitle" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,2"/>
+                <TextBlock x:Name="DetailInfo" DockPanel.Dock="Top" Style="{StaticResource Caption}"/>
+                <WrapPanel x:Name="DetailActions" DockPanel.Dock="Top" Margin="0,12,0,8"/>
+                <Border x:Name="ReviewBox" DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12" Margin="0,0,0,10" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Phân loại tự động" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReviewText" Style="{StaticResource Caption}" Margin="0,2,0,8"/>
+                        <WrapPanel>
+                            <Button Content="Xác nhận" Style="{StaticResource AccentButton}" Click="ConfirmKind" Margin="0,0,6,6" local:Help.Text="Xác nhận phân loại|Giữ kết quả này. Lần quét sau sẽ không ghi đè."/>
+                            <Button Content="Là phim lẻ" Click="MarkMovie" Margin="0,0,6,6" local:Help.Text="Đánh dấu phim lẻ|Coi mỗi video trong thư mục là một phim riêng."/>
+                            <Button Content="Là phim bộ" Click="MarkSeries" Margin="0,0,6,6" local:Help.Text="Đánh dấu phim bộ|Gộp các video trong thư mục thành một series."/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="EpisodesHeading" DockPanel.Dock="Top" Text="Các tập" FontWeight="SemiBold" Margin="0,4,0,6"/>
+                <ListBox x:Name="DetailEpisodes" MouseDoubleClick="EpisodePlay" KeyDown="EpisodeKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Danh sách tập" ToolTip="Nhấp đúp để phát · Nhấp phải để sửa">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,4">
+                                <TextBlock Text="{Binding Display}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Details}" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

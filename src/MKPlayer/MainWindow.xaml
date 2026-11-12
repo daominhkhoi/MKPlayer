@@ -1,0 +1,193 @@
+<Window x:Class="MKPlayer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MKPlayer"
+        Title="MK Player" Width="1280" Height="760" MinWidth="720" MinHeight="520"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}"
+        AllowDrop="True" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+
+    <Grid x:Name="Root">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Navigation rail ===== -->
+        <Border x:Name="NavRail" Background="{DynamicResource NavBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0" Width="80">
+            <DockPanel>
+                <Image x:Name="BrandMark" DockPanel.Dock="Top" Source="/Assets/MKPlayer.png" Width="42" Height="42" Margin="0,16,0,18"
+                       RenderOptions.BitmapScalingMode="HighQuality" Effect="{DynamicResource AccentGlow}"
+                       local:Help.Text="MK Player|Your Cinema. Your Way. — Minh Khôi"/>
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource IconButton}" Content="&#xE897;" Margin="0,0,0,14" Click="ShowShortcuts"
+                        local:Help.Text="Trợ giúp và phím tắt|Xem danh sách phím tắt và cách dùng nhanh.|F1"/>
+                <StackPanel HorizontalAlignment="Center">
+                    <RadioButton x:Name="NavHome" Style="{StaticResource NavButton}" Tag="&#xE80F;" Content="Trang chủ" Checked="NavChanged"
+                                 local:Help.Text="Trang chủ|Tiếp tục xem, video gần đây và thư mục đã lưu.|Ctrl+1"/>
+                    <RadioButton x:Name="NavLibrary" Style="{StaticResource NavButton}" Tag="&#xE8F1;" Content="Thư viện" Checked="NavChanged"
+                                 local:Help.Text="Thư viện|Thư mục đã lưu, phim lẻ, phim bộ và quét thông minh.|Ctrl+2"/>
+                    <RadioButton x:Name="NavPlayer" Style="{StaticResource NavButton}" Tag="&#xE714;" Content="Trình phát" Checked="NavChanged"
+                                 local:Help.Text="Trình phát|Quay lại video đang phát.|Ctrl+3"/>
+                    <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Tag="&#xE713;" Content="Cài đặt" Checked="NavChanged"
+                                 local:Help.Text="Cài đặt|Giao diện, phát, âm thanh, thư viện và hiệu năng.|Ctrl+,"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Pages ===== -->
+        <Grid Grid.Column="1">
+            <local:HomeView x:Name="HomePage"/>
+            <local:LibraryView x:Name="LibraryPage" Visibility="Collapsed"/>
+            <local:SettingsView x:Name="SettingsPage" Visibility="Collapsed"/>
+
+            <DockPanel x:Name="PlayerPage" Visibility="Collapsed" LastChildFill="True">
+                <!-- Top bar: title, back, pin, focus -->
+                <Border x:Name="Header" DockPanel.Dock="Top" Background="{DynamicResource BarBrush}" Padding="12,8" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE72B;" Click="BackToLibrary"
+                                local:Help.Text="Về thư viện|Quay lại thư viện. Video vẫn được lưu tiến độ.|Alt+←"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ToggleButton x:Name="PinButton" Style="{StaticResource IconToggle}" Content="&#xE718;" Checked="PinToggled" Unchecked="PinToggled"
+                                          local:Help.Text="Luôn trên cùng|Giữ cửa sổ MK Player phía trên các ứng dụng khác.|Ctrl+T"/>
+                            <ToggleButton x:Name="FocusButton" Style="{StaticResource IconToggle}" Content="&#xE890;" Checked="FocusToggled" Unchecked="FocusToggled"
+                                          local:Help.Text="Chế độ tập trung|Ẩn các thành phần không cần thiết để tập trung vào video.|Ctrl+F"/>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="8,0">
+                            <TextBlock x:Name="MediaTitle" Text="Chưa mở video" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="Status" AutomationProperties.AutomationId="PlaybackStatus" AutomationProperties.LiveSetting="Polite"
+                                       Text="Sẵn sàng" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Bottom control bar -->
+                <Border x:Name="Controls" DockPanel.Dock="Bottom" Background="{DynamicResource BarBrush}" Padding="16,6,16,10" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="VideoStats" Visibility="Collapsed" TextWrapping="Wrap" Margin="4" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                        <Canvas x:Name="TimelineMarkers" Height="10" Visibility="Collapsed" ClipToBounds="True" Margin="66,0"/>
+                        <!-- Row 1: timeline -->
+                        <DockPanel>
+                            <TextBlock x:Name="Clock" AutomationProperties.AutomationId="PlaybackClock" DockPanel.Dock="Left" Width="66" Text="–:–:–" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="DurationText" DockPanel.Dock="Right" Width="66" TextAlignment="Right" Text="–:–:–" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <Slider x:Name="Timeline" Minimum="0" Maximum="1" IsEnabled="False" AutomationProperties.Name="Vị trí phát" Template="{StaticResource TimelineTemplate}"/>
+                        </DockPanel>
+                        <Popup x:Name="TimelinePreview" PlacementTarget="{Binding ElementName=Timeline}" Placement="Top"
+                               VerticalOffset="-10" AllowsTransparency="True" IsHitTestVisible="False" Focusable="False">
+                            <Border Width="206" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                                    BorderThickness="1" CornerRadius="10" Padding="6" IsHitTestVisible="False">
+                                <StackPanel>
+                                    <Image x:Name="PreviewFrame" Width="192" Height="108" Visibility="Collapsed" Stretch="Uniform"/>
+                                    <TextBlock x:Name="PreviewTime" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}" Margin="0,4"/>
+                                    <TextBlock x:Name="PreviewStatus" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <!-- Row 2: controls -->
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- Left: volume -->
+                            <StackPanel x:Name="VolumeGroup" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="MuteButton" Style="{StaticResource IconButton}" Content="&#xE767;" Click="ToggleMute"
+                                        local:Help.Text="Âm lượng|Bấm để tắt/bật tiếng. Lăn chuột trên cửa sổ để chỉnh.|M · ↑ ↓"/>
+                                <Slider x:Name="Volume" Width="110" Minimum="0" Maximum="100" Value="80" VerticalAlignment="Center"
+                                        AutomationProperties.Name="Âm lượng" ValueChanged="VolumeChanged"/>
+                            </StackPanel>
+                            <!-- Center: transport -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Button x:Name="SeekBackButton" Style="{StaticResource IconButton}" Content="&#xE7A7;" Click="SeekBack"
+                                        local:Help.Text="Tua lùi|Lùi theo bước tua đang chọn.|←  (Shift/Alt/Ctrl+Alt đổi bước)"/>
+                                <Button x:Name="PreviousButton" Style="{StaticResource IconButton}" Content="&#xE892;" Click="Previous"
+                                        local:Help.Text="Tập trước|Mở video trước trong danh sách tập.|P"/>
+                                <Button x:Name="PlayButton" Style="{StaticResource PlayButton}" Content="&#xE768;" Click="PlayPause"
+                                        local:Help.Text="Phát / Tạm dừng|Phát hoặc tạm dừng video hiện tại.|Space"/>
+                                <Button x:Name="NextButton" Style="{StaticResource IconButton}" Content="&#xE893;" Click="Next"
+                                        local:Help.Text="Tập tiếp theo|Mở video kế tiếp trong danh sách tập.|N"/>
+                                <Button x:Name="SeekForwardButton" Style="{StaticResource IconButton}" Content="&#xE7A6;" Click="SeekForward"
+                                        local:Help.Text="Tua tới|Tiến theo bước tua đang chọn.|→"/>
+                                <Button x:Name="SeekInterval" Style="{StaticResource ChipButton}" Content="5 giây" Click="ChooseSeek"
+                                        local:Help.Text="Bước tua nhanh|Chọn 5 giây, 10 giây, 30 giây, 1 phút hoặc 10 phút cho hai nút tua."/>
+                            </StackPanel>
+                            <!-- Right: secondary -->
+                            <StackPanel x:Name="SecondaryGroup" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="SkipButton" Style="{StaticResource AccentButton}" Visibility="Collapsed" Click="SkipSegment" Margin="0,0,8,0"/>
+                                <Button x:Name="SpeedButton" Style="{StaticResource ChipButton}" Content="1.0×" Click="Speed"
+                                        local:Help.Text="Tốc độ phát|Chọn tốc độ từ 0,25× đến 2×."/>
+                                <Button x:Name="AudioButton" Style="{StaticResource IconButton}" Content="&#xE8D6;" Click="AudioMenu"
+                                        local:Help.Text="Chế độ âm thanh|Mặc định, Hành động, Âm nhạc, Lời thoại, Ban đêm và luồng âm thanh."/>
+                                <ToggleButton x:Name="PlaylistButton" Style="{StaticResource IconToggle}" Content="&#xE8FD;" Checked="ListToggled" Unchecked="ListToggled"
+                                              local:Help.Text="Danh sách tập|Hiện hoặc ẩn danh sách video cùng thư mục.|Ctrl+L"/>
+                                <Button x:Name="MiniButton" Style="{StaticResource IconButton}" Content="&#xE8A7;" Click="MiniPlayer"
+                                        local:Help.Text="Cửa sổ nhỏ|Thu gọn thành trình phát nhỏ, video không bị phát lại.|Ctrl+I"/>
+                                <Button x:Name="PlaybackOptionsButton" Style="{StaticResource IconButton}" Content="&#xE712;" Click="PlaybackOptions"
+                                        local:Help.Text="Tùy chọn khác|Mở đầu/kết, chất lượng hình ảnh, tỷ lệ, lặp, chụp ảnh, chẩn đoán."/>
+                                <Button x:Name="FullscreenButton" Style="{StaticResource IconButton}" Content="&#xE740;" Click="Fullscreen"
+                                        local:Help.Text="Toàn màn hình|Phóng to video toàn màn hình. Esc để thoát.|F11 · nhấp đúp"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Episode / folder sidebar -->
+                <Border x:Name="Sidebar" DockPanel.Dock="Right" Background="{DynamicResource PanelBrush}" Width="290" Padding="14"
+                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1,0,0,0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="12" Content="&#xE711;" Click="ToggleList"
+                                    local:Help.Text="Thu gọn danh sách|Ẩn danh sách tập để mở rộng khung video.|Ctrl+L"/>
+                            <TextBlock x:Name="ListTitle" Text="Danh sách tập" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBox x:Name="Search" Tag="Tìm trong danh sách…" DockPanel.Dock="Top" AutomationProperties.Name="Tìm video" TextChanged="Filter" Margin="0,0,0,8"
+                                 local:Help.Text="Tìm trong danh sách|Lọc video theo tên tệp."/>
+                        <ListBox x:Name="Episodes" MouseDoubleClick="ChooseEpisode" KeyDown="EpisodeKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                                 AutomationProperties.Name="Danh sách tập" ToolTip="Nhấp đúp để phát · Nhấp phải để sửa thông tin tập">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="2,6">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40"/>
+                                        <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,4"/>
+                                        <Border Height="3" CornerRadius="2" Background="{DynamicResource StrokeBrush}" HorizontalAlignment="Stretch">
+                                            <Border HorizontalAlignment="Left" CornerRadius="2" Background="{DynamicResource AccentBrush}" Width="{Binding Bar}"/>
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <!-- Video surface: ambient layer behind the native video HWND -->
+                <Grid x:Name="Surface" Background="{DynamicResource VideoBrush}" ClipToBounds="True">
+                    <Grid x:Name="Ambient" IsHitTestVisible="False" Visibility="Collapsed">
+                        <Image x:Name="AmbientBack" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear" Margin="-80"/>
+                        <Image x:Name="AmbientFront" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear" Margin="-80"/>
+                        <Rectangle x:Name="AmbientVignette">
+                            <Rectangle.Fill>
+                                <RadialGradientBrush RadiusX="0.75" RadiusY="0.75">
+                                    <GradientStop Color="#00000000" Offset="0.45"/>
+                                    <GradientStop Color="#B0000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                    </Grid>
+                    <Border x:Name="Empty" Background="{DynamicResource HomeBrush}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+                            <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="44" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,12"/>
+                            <TextBlock Text="Chưa có video đang phát" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Mở một video, kéo thả tệp vào đây hoặc chọn từ thư viện." Style="{StaticResource Caption}" FontSize="13" TextAlignment="Center" Margin="0,6,0,16"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Style="{StaticResource AccentButton}" Tag="&#xE8E5;" Content="Mở video" Click="OpenVideo"
+                                        local:Help.Text="Mở video|Chọn một tệp video trên máy.|Ctrl+O"/>
+                                <Button Tag="&#xE8F1;" Content="Thư viện" Click="BackToLibrary" Margin="0"
+                                        local:Help.Text="Thư viện|Chọn phim từ thư mục đã lưu."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>

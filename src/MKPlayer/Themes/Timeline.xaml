@@ -1,0 +1,38 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTemplate x:Key="TimelineBandTemplate" TargetType="ProgressBar">
+        <Grid>
+            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2"/>
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="2"/>
+        </Grid>
+    </ControlTemplate>
+    <ControlTemplate x:Key="TimelineTemplate" TargetType="Slider">
+        <Grid Height="22" Background="Transparent">
+            <ProgressBar x:Name="Buffered" Minimum="0" Maximum="{TemplateBinding Maximum}"
+                         Value="{Binding Tag.Buffered, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=0}"
+                         Template="{StaticResource TimelineBandTemplate}" Margin="6,0" Height="5"
+                         Foreground="{DynamicResource MutedBrush}" Background="{DynamicResource StrokeBrush}" Opacity="0.7" IsHitTestVisible="False"/>
+            <ProgressBar Minimum="0" Maximum="{TemplateBinding Maximum}"
+                         Value="{Binding Tag.Played, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=0}"
+                         Template="{StaticResource TimelineBandTemplate}" Margin="6,0" Height="5"
+                         Foreground="{DynamicResource AccentGradientBrush}" Background="Transparent" IsHitTestVisible="False"/>
+            <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton IsTabStop="False">
+                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+                    </RepeatButton>
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton IsTabStop="False">
+                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+                    </RepeatButton>
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Width="12" Height="12">
+                        <Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="6" Background="{DynamicResource TextBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"/></ControlTemplate></Thumb.Template>
+                    </Thumb>
+                </Track.Thumb>
+            </Track>
+        </Grid>
+    </ControlTemplate>
+</ResourceDictionary>

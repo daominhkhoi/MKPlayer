@@ -1,0 +1,176 @@
+<UserControl x:Class="MKPlayer.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:MKPlayer"
+             Foreground="{DynamicResource TextBrush}">
+    <UserControl.Resources>
+        <Style x:Key="MediaCard" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Margin" Value="0,0,14,14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource StrokeBrush}" Background="{DynamicResource PanelBrush}" Padding="14">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Card" Property="Effect" Value="{DynamicResource HoverGlow}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource HighlightBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource HomeBrush}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="36,30,24,30" MaxWidth="1400" HorizontalAlignment="Left">
+                <!-- Hero -->
+                <DockPanel Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource AccentButton}" Tag="&#xE8E5;" Content="Mở video" Click="OpenVideo"
+                                local:Help.Text="Mở video nhanh|Chọn một tệp MP4, MKV… và phát ngay.|Ctrl+O"/>
+                        <Button Tag="&#xE8B7;" Content="Mở thư mục" Click="OpenFolder" Margin="0"
+                                local:Help.Text="Mở thư mục nhanh|Phát video đầu tiên chưa xem trong một thư mục.|Ctrl+Shift+O"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="MK PLAYER" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock Text="  ·  Your Cinema. Your Way." FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="Greeting" Text="Chào mừng trở lại" Style="{StaticResource PageTitle}" FontSize="30"/>
+                        <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Continue watching -->
+                <StackPanel x:Name="ContinueSection">
+                    <TextBlock Text="Tiếp tục xem" Style="{StaticResource SectionTitle}"/>
+                    <ItemsControl x:Name="ContinueList">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource MediaCard}" Width="300" Click="Resume" AutomationProperties.Name="{Binding Title}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
+                                                <TextBlock Text="&#xE768;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" FontSize="18"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15"/>
+                                                <TextBlock Text="{Binding Series}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border Height="4" CornerRadius="2" Background="{DynamicResource StrokeBrush}" Margin="0,12,0,6">
+                                            <Border HorizontalAlignment="Left" CornerRadius="2" Background="{DynamicResource AccentGradientBrush}" Width="{Binding Bar}"/>
+                                        </Border>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="Tiếp tục ▶" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" FontSize="12"/>
+                                            <TextBlock Text="{Binding Remaining}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- Recently watched -->
+                    <StackPanel>
+                        <TextBlock Text="Xem gần đây" Style="{StaticResource SectionTitle}"/>
+                        <Border Style="{StaticResource Card}" Padding="6">
+                            <Grid>
+                                <ListBox x:Name="RecentList" MaxHeight="300" MouseDoubleClick="RecentOpen" KeyDown="RecentKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Video xem gần đây"
+                                         ToolTip="Nhấp đúp để phát">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="4,4">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Series}" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="RecentEmpty" Style="{StaticResource Caption}" Margin="12" Text="Chưa có video nào. Mở video hoặc thêm thư mục vào thư viện." Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                    <!-- Series in progress + saved folders -->
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Phim bộ đang xem" Style="{StaticResource SectionTitle}"/>
+                        <Border Style="{StaticResource Card}" Padding="6">
+                            <Grid>
+                                <ItemsControl x:Name="SeriesList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Stretch" Foreground="{DynamicResource TextBrush}" Margin="0,1" Padding="10,6" Click="Resume">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Remaining}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0"/>
+                                                    <TextBlock Text="{Binding Series}" FontWeight="SemiBold"/>
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="SeriesEmpty" Style="{StaticResource Caption}" Margin="12" Text="Chưa có phim bộ đang xem." Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <DockPanel Margin="0,18,0,10">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="+ Thêm thư mục" Click="AddFolder"
+                                    local:Help.Text="Thêm thư mục|Lưu thư mục vào thư viện để quét và nhận diện phim."/>
+                            <TextBlock Text="Thư mục đã lưu" Style="{StaticResource SectionTitle}" Margin="0"/>
+                        </DockPanel>
+                        <Border Style="{StaticResource Card}" Padding="6">
+                            <Grid>
+                                <ItemsControl x:Name="FolderList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Stretch" Foreground="{DynamicResource TextBrush}" Margin="0,1" Padding="10,6" Click="FolderClicked" ToolTip="{Binding Path}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0"/>
+                                                    <TextBlock Text="{Binding Title}"/>
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="FoldersEmpty" Style="{StaticResource Caption}" Margin="12" Text="Chưa lưu thư mục nào." Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Recently added -->
+                <StackPanel x:Name="AddedSection">
+                    <TextBlock Text="Mới thêm vào thư viện" Style="{StaticResource SectionTitle}"/>
+                    <ItemsControl x:Name="AddedList">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource MediaCard}" Width="220" Click="Resume" AutomationProperties.Name="{Binding Title}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Series}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                                        <TextBlock Text="{Binding State}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
