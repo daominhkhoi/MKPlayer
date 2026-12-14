@@ -28,7 +28,7 @@ public partial class LibraryView : UserControl
     internal event Func<string, Task>? PlayRequested;
     internal event Action? LibraryChanged;
 
-    internal sealed record FolderEntry(string Path, string Name, string Detail, string Glyph);
+    internal sealed record FolderEntry(string Path, string Name, string Detail, string Glyph, CatalogMedia? Sample = null);
 
     public LibraryView()
     {
@@ -162,20 +162,29 @@ public partial class LibraryView : UserControl
             var kind = LibraryTiles.FolderSummary(tiles, root);
             entries.Add(new(root, Path.GetFileName(Path.TrimEndingDirectorySeparator(root)) is { Length: > 0 } n ? n : root,
                 online ? $"{inside.Length:N0} video · {kind} · quét {scanned}" : "⚠ Không truy cập được (ổ rời/đã chuyển) · dữ liệu được giữ",
-                online ? "" : ""));
+                online ? "" : "", Artwork.Sample(inside.Select(c => c.Media), root)));
         }
         refreshing = true;
         Folders.ItemsSource = entries;
         Folders.SelectedItem = entries.FirstOrDefault(e => e.Path == previous) ?? entries[0];
         refreshing = false;
-        FolderActions.IsEnabled = Folders.SelectedItem is FolderEntry { Path.Length: > 0 };
+        UpdateFolderActions();
+    }
+
+    private void UpdateFolderActions()
+    {
+        var root = SelectedRoot;
+        FolderActions.Visibility = root is null ? Visibility.Collapsed : Visibility.Visible;
+        // Reconnecting only makes sense when the saved folder can no longer be found.
+        ReconnectButton.Visibility = root is not null && !Directory.Exists(root) ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.Content = root is null ? "Quét lại tất cả" : "Quét lại thư mục này";
     }
 
     private string? SelectedRoot => Folders.SelectedItem is FolderEntry { Path.Length: > 0 } entry ? entry.Path : null;
 
     private void FolderChanged(object sender, SelectionChangedEventArgs e)
     {
-        FolderActions.IsEnabled = SelectedRoot is not null;
+        UpdateFolderActions();
         if (!refreshing) Rebuild();
     }
 
@@ -213,7 +222,11 @@ public partial class LibraryView : UserControl
             if (query != work || disposed) return;
             Results.ItemsSource = result;
             EmptyState.Visibility = result.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            EmptyText.Text = preferences.Folders.Length == 0 && cards.Length == 0 ? "Thư viện đang trống" : "Không có mục phù hợp bộ lọc";
+            var empty = preferences.Folders.Length == 0 && cards.Length == 0;
+            EmptyText.Text = empty ? "Thư viện đang trống" : "Không có mục phù hợp";
+            EmptyHint.Text = empty ? "Thêm thư mục chứa phim. MK Player sẽ tự nhận diện phim lẻ, phim bộ và nhóm các tập."
+                : "Thử bỏ bộ lọc, đổi từ khóa tìm kiếm hoặc chọn \"Tất cả video\" bên trái.";
+            EmptyAdd.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (OperationCanceledException) { }
         finally { if (query == work) query = null; }
@@ -226,7 +239,6 @@ public partial class LibraryView : UserControl
     }
 
     private async void ScanSelected(object sender, RoutedEventArgs e) => await Scan(SelectedRoot is { } root ? [root] : preferences.Folders);
-    private async void RefreshFolder(object sender, RoutedEventArgs e) { if (SelectedRoot is { } root) await Scan([root]); }
     private void CancelScan(object sender, RoutedEventArgs e) => scan?.Cancel();
 
     private void OpenInExplorer(object sender, RoutedEventArgs e)
@@ -388,6 +400,12 @@ public partial class LibraryView : UserControl
         if (TileOf(sender) is not { } tile) return;
         if (tile.Kind == TileKind.Folder) { SelectFolder(tile.Folder!); return; }
         ShowDetails(tile);
+    }
+
+    private async void TilePlay(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true; // do not also open details
+        if (TileOf(sender) is { Kind: not TileKind.Folder } tile) await PlayTile(tile);
     }
 
     private async void TileDoubleClicked(object sender, MouseButtonEventArgs e)

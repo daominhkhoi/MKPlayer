@@ -12,10 +12,13 @@ public partial class HomeView : UserControl
     internal event Func<string, bool?, Task>? PlayRequested;
     internal event Action<string>? OpenFolderInLibrary;
 
-    internal sealed record HomeItem(string Path, string Title, string Series, string Remaining, string State, double Bar, bool Resume)
+    internal sealed record HomeItem(string Path, string Title, string Series, string Remaining, string State, double Bar, bool Resume,
+        CatalogMedia? Art = null, bool Folder = false)
     {
         public override string ToString() => Title; // accessible name of list/card items
     }
+
+    internal ThumbnailCache? Thumbnails { get; set; }
 
     public HomeView() => InitializeComponent();
 
@@ -48,14 +51,14 @@ public partial class HomeView : UserControl
         SeriesEmpty.Visibility = series.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var folders = preferences.Folders.Reverse().Take(6).Select(f => new HomeItem(f, Path.GetFileName(Path.TrimEndingDirectorySeparator(f)) is { Length: > 0 } n ? n : f, f, "",
-            FolderState(f, catalog, preferences), 0, false)).ToArray();
+            FolderState(f, catalog, preferences), 0, false, Artwork.Sample(catalog, f), Folder: true)).ToArray();
         FolderList.ItemsSource = folders;
         FoldersEmpty.Visibility = folders.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // Recently added: newest files found in saved folders that have not been started yet.
         var byPath = history.GroupBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var added = RecentlyAdded(catalog, byPath, preferences.Folders).Where(c => File.Exists(c.Path)).Take(8)
-            .Select(c => Item(byPath.GetValueOrDefault(c.Path) ?? new Progress(c.Path, 0, c.Duration, 0, c.Size, c.Modified, c.Id))).ToArray();
+            .Select(c => Item(byPath.GetValueOrDefault(c.Path) ?? new Progress(c.Path, 0, c.Duration, 0, c.Size, c.Modified, c.Id)) with { Art = c }).ToArray();
         AddedList.ItemsSource = added;
         AddedSection.Visibility = added.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -79,6 +82,23 @@ public partial class HomeView : UserControl
         if (!preferences.FolderScans.TryGetValue(root, out var ticks)) return "chưa quét";
         var count = catalog.Count(c => c.Available && string.Equals(c.Root, root, StringComparison.OrdinalIgnoreCase));
         return $"{count:N0} video · quét {new DateTime(ticks, DateTimeKind.Utc).ToLocalTime():dd/MM HH:mm}";
+    }
+
+    private async void ArtLoaded(object sender, RoutedEventArgs e)
+    {
+        var image = (System.Windows.Controls.Image)sender;
+        if (Thumbnails is null || image.DataContext is not HomeItem item) return;
+        image.Source = null;
+        try
+        {
+            var load = item.Folder ? Artwork.ForFolder(item.Path, item.Art, Thumbnails, CancellationToken.None)
+                : item.Art is { } media ? Artwork.ForMedia(media, Thumbnails, CancellationToken.None) : null;
+            if (load is null) return;
+            var frame = await load;
+            if (image.DataContext == item) image.Source = frame; // the template may have been recycled meanwhile
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException or
+            NotSupportedException or FormatException or System.ComponentModel.Win32Exception) { }
     }
 
     private void OpenVideo(object sender, RoutedEventArgs e) => OpenVideoRequested?.Invoke();

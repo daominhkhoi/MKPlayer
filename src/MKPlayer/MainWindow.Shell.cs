@@ -16,6 +16,7 @@ public partial class MainWindow
     {
         focusMode = preferences.FocusMode;
         sidebarOpen = preferences.SidebarOpen;
+        HomePage.Thumbnails = thumbnailCache;
         HomePage.OpenVideoRequested += () => OpenVideo(this, new RoutedEventArgs());
         HomePage.OpenFolderRequested += () => OpenFolder(this, new RoutedEventArgs());
         HomePage.PlayRequested += async (path, resume) => await OpenPath(path, resume);

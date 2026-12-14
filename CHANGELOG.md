@@ -18,3 +18,12 @@
 - Thư viện thông minh: thư mục đã lưu, phân loại phim lẻ / phim bộ / mùa, sửa tay được giữ qua các lần quét.
 - Theme engine (10 chủ đề có sẵn, RGB/HEX/HSV, chuyển sắc, neon, hoạt ảnh RGB), chế độ tập trung, nền ambient theo khung hình, preset âm thanh, Luôn trên cùng, tua nhanh 5 mức.
 - Gỡ phụ đề, chương và dấu trang khỏi giao diện. Bảng dấu trang cũ vẫn được giữ trong cơ sở dữ liệu.
+
+## 2.2.0
+
+- Thư viện tự cập nhật: theo dõi các thư mục đã lưu (kể cả thư mục con), tự quét khi có video mới, bị xóa hoặc đổi tên và khi mở trang Thư viện. Tệp đang tải dở (`.crdownload`, `.part`) được bỏ qua cho tới khi tải xong.
+- Danh sách tập bên cạnh trình phát tự thêm tập mới tải về khi đang xem.
+- Một luồng thư mục duy nhất: "Chọn thư mục", Ctrl+Shift+O, kéo thả và mở từ dòng lệnh đều lưu thư mục vào thư viện, quét cả thư mục con rồi mở để chọn video.
+- Ảnh thu nhỏ cho thư mục ở Trang chủ và Thư viện, ảnh cho mục "Mới thêm vào thư viện"; mục này giờ lấy video mới tìm thấy trong thư mục, kèm số video và giờ quét.
+- Thư viện dễ dùng hơn: nút có chữ, gộp hai nút quét, "Kết nối lại" chỉ hiện khi thư mục mất, nút ▶ trên thẻ phim, thông báo trống đúng ngữ cảnh.
+- Hết video không còn văng ra màn hình trống: giữ trình phát và danh sách tập, bấm Phát để xem lại. Tua vào mấy giây cuối được tính là xem xong thay vì báo tệp hỏng.

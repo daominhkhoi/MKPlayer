@@ -25,7 +25,8 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="PosterTile">
-            <Button Style="{StaticResource TileButton}" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}">
+            <Button Style="{StaticResource TileButton}" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}"
+                    ToolTip="Bấm để xem chi tiết · bấm ▶ hoặc bấm đúp để phát">
                 <StackPanel>
                     <Grid Height="128">
                         <Border Background="{DynamicResource SurfaceBrush}">
@@ -38,6 +39,8 @@
                         <Border VerticalAlignment="Bottom" Height="4" Background="#80000000" Visibility="{Binding HasProgress, Converter={StaticResource VisibleIf}}">
                             <Border HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" Width="{Binding ProgressWidth}"/>
                         </Border>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE768;" Click="TilePlay" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8,8,8,12"
+                                Width="36" Height="36" Background="{DynamicResource AccentBrush}" Foreground="White" AutomationProperties.Name="Phát" ToolTip="Phát"/>
                     </Grid>
                     <StackPanel Margin="10,8,10,10">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
@@ -47,8 +50,10 @@
             </Button>
         </DataTemplate>
         <DataTemplate x:Key="ListTile">
-            <Button Style="{StaticResource TileButton}" Margin="0,3" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}">
+            <Button Style="{StaticResource TileButton}" Margin="0,3" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}"
+                    ToolTip="Bấm để xem chi tiết · bấm ▶ hoặc bấm đúp để phát">
                 <DockPanel Margin="12,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Click="TilePlay" Margin="8,0,0,0" AutomationProperties.Name="Phát" ToolTip="Phát"/>
                     <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="20" Width="36" Foreground="{DynamicResource AccentBrush}"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                     <StackPanel>
@@ -80,16 +85,16 @@
                     <ProgressBar x:Name="ScanProgress" Height="4" IsIndeterminate="True" Visibility="Collapsed" Margin="0,0,0,8" Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource StrokeBrush}" BorderThickness="0"/>
                     <TextBlock x:Name="ScanStatus" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" Text="Thêm thư mục để bắt đầu."/>
                     <WrapPanel Margin="0,10,0,0">
-                        <Button x:Name="ScanButton" Tag="&#xE721;" Content="Quét thông minh" Click="ScanSelected" Margin="0,0,6,6"
-                                local:Help.Text="Quét thông minh|Tìm video, nhận diện phim lẻ, phim bộ và tự động nhóm các tập liên quan. Chỉ đọc lại tệp mới hoặc đã thay đổi."/>
+                        <Button x:Name="ScanButton" Tag="&#xE721;" Content="Quét lại tất cả" Click="ScanSelected" Margin="0,0,6,6"
+                                local:Help.Text="Quét lại|Tìm video mới, nhận diện phim lẻ, phim bộ và nhóm các tập. Thư viện cũng tự quét khi thư mục thay đổi."/>
                         <Button x:Name="CancelScanButton" Style="{StaticResource DangerButton}" Content="Hủy quét" Click="CancelScan" Visibility="Collapsed" Margin="0,0,6,6"
                                 local:Help.Text="Hủy quét|Dừng quét. Các lô đã ghi vẫn được giữ."/>
                     </WrapPanel>
                     <WrapPanel x:Name="FolderActions">
-                        <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Click="RefreshFolder" local:Help.Text="Làm mới thư mục|Quét lại riêng thư mục đang chọn."/>
-                        <Button Style="{StaticResource IconButton}" Content="&#xE838;" Click="OpenInExplorer" local:Help.Text="Mở trong File Explorer|Mở thư mục đang chọn trong Windows."/>
-                        <Button Style="{StaticResource IconButton}" Content="&#xE71B;" Click="ReconnectFolder" local:Help.Text="Kết nối lại thư mục|Thư mục đã chuyển chỗ hoặc đổi ổ? Chọn vị trí mới, tiến độ được giữ."/>
-                        <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Foreground="{DynamicResource DangerBrush}" Click="RemoveFolder"
+                        <Button Tag="&#xE838;" Content="Mở vị trí" Click="OpenInExplorer" Margin="0,0,6,6" local:Help.Text="Mở trong File Explorer|Mở thư mục đang chọn trong Windows."/>
+                        <Button x:Name="ReconnectButton" Tag="&#xE71B;" Content="Kết nối lại" Click="ReconnectFolder" Margin="0,0,6,6" Visibility="Collapsed"
+                                local:Help.Text="Kết nối lại thư mục|Thư mục đã chuyển chỗ hoặc đổi ổ? Chọn vị trí mới, tiến độ được giữ."/>
+                        <Button Tag="&#xE74D;" Content="Gỡ khỏi thư viện" Foreground="{DynamicResource DangerBrush}" Click="RemoveFolder" Margin="0,0,6,6"
                                 local:Help.Text="Gỡ khỏi thư viện|Bỏ lưu thư mục. KHÔNG xóa video trên máy, lịch sử xem được giữ."/>
                     </WrapPanel>
                 </StackPanel>
@@ -97,7 +102,13 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel Margin="2,4">
-                                <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" Width="28" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                <Border DockPanel.Dock="Left" Width="64" Height="40" CornerRadius="6" ClipToBounds="True" Margin="0,0,10,0" VerticalAlignment="Top"
+                                        Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="18" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Image Stretch="UniformToFill" Loaded="ArtworkLoaded" Unloaded="ArtworkUnloaded" DataContextChanged="ArtworkChanged"/>
+                                    </Grid>
+                                </Border>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="None"/>
@@ -132,7 +143,8 @@
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Tất cả" Tag="&#xE8F1;" IsChecked="True" Checked="FilterChanged"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Phim lẻ" Tag="&#xE714;" Checked="FilterChanged"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Phim bộ" Tag="&#xE8A9;" Checked="FilterChanged"/>
-                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Thư mục" Tag="&#xE8B7;" Checked="FilterChanged"/>
+                <!-- Folders are chosen in the left panel; this segment stays (hidden) so filter indexes keep their meaning. -->
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Thư mục" Tag="&#xE8B7;" Checked="FilterChanged" Visibility="Collapsed"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Đang xem" Tag="&#xE768;" Checked="FilterChanged"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Đã xem" Tag="&#xE73E;" Checked="FilterChanged"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Cần xác nhận" Tag="&#xE9CE;" Checked="FilterChanged"
@@ -163,8 +175,8 @@
                 <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Visibility="Collapsed">
                     <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource AccentBrush}"/>
                     <TextBlock x:Name="EmptyText" Text="Thư viện đang trống" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
-                    <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Text="Thêm thư mục chứa phim. MK Player sẽ tự nhận diện phim lẻ, phim bộ và nhóm các tập."/>
-                    <Button Style="{StaticResource AccentButton}" Tag="&#xE710;" Content="Thêm thư mục" HorizontalAlignment="Center" Margin="0,14,0,0" Click="AddFolderClicked"/>
+                    <TextBlock x:Name="EmptyHint" Style="{StaticResource Caption}" TextAlignment="Center" TextWrapping="Wrap" Text="Thêm thư mục chứa phim. MK Player sẽ tự nhận diện phim lẻ, phim bộ và nhóm các tập."/>
+                    <Button x:Name="EmptyAdd" Style="{StaticResource AccentButton}" Tag="&#xE710;" Content="Thêm thư mục" HorizontalAlignment="Center" Margin="0,14,0,0" Click="AddFolderClicked"/>
                 </StackPanel>
             </Grid>
         </DockPanel>
