@@ -20,24 +20,10 @@ internal sealed record TrackPreferences(string Audio = "")
 
 public partial class MainWindow
 {
-    /// <summary>Audio popover: content mode presets first (simple), then the actual audio streams.</summary>
+    /// <summary>Audio popover: pick the audio stream.</summary>
     private void AudioMenu(object sender, RoutedEventArgs e)
     {
         var menu = Popover((FrameworkElement)sender);
-        menu.Items.Add(new MenuItem { Header = "Chế độ âm thanh", IsEnabled = false });
-        foreach (var mode in AudioPresets.All)
-        {
-            var item = new MenuItem { Header = mode.Name, IsCheckable = true, IsChecked = preferences.AudioPreset == mode.Id };
-            Help.SetText(item, $"{mode.Name}|{mode.Description}");
-            item.Click += (_, _) =>
-            {
-                preferences.AudioPreset = mode.Id;
-                TrySaveSettings();
-                ApplyAudioPreset();
-            };
-            menu.Items.Add(item);
-        }
-        menu.Items.Add(new Separator());
         var streams = new MenuItem { Header = "Luồng âm thanh" };
         if (ready && engine is { } player)
         {
@@ -58,7 +44,6 @@ public partial class MainWindow
         }
         else streams.IsEnabled = false;
         menu.Items.Add(streams);
-        Add(menu, "Cài đặt âm thanh…", () => ShowPage(Page.Settings, "Âm thanh"));
         menu.IsOpen = true;
     }
 }

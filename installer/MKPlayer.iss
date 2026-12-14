@@ -1,6 +1,6 @@
 ﻿; MK Player installer (formerly NEXUS Player). Per-user install, no admin rights.
 #define AppName "MK Player"
-#define AppVersion "2.3.0"
+#define AppVersion "2.4.0"
 #define Exe "MKPlayer.exe"
 #define ProgId "MKPlayer.Video"
 #define LegacyProgId "NEXUSPlayer.Video"
@@ -14,7 +14,7 @@ AppPublisher=Minh Khôi
 AppComments=Your Cinema. Your Way.
 DefaultDirName={localappdata}\Programs\MK Player
 DefaultGroupName={#AppName}
-VersionInfoVersion=2.3.0.0
+VersionInfoVersion=2.4.0.0
 VersionInfoProductName={#AppName}
 VersionInfoCompany=Minh Khôi
 VersionInfoDescription=MK Player — Your Cinema. Your Way.

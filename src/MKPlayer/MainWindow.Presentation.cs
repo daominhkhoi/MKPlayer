@@ -25,7 +25,7 @@ public partial class MainWindow
     private void ApplySidebar(bool animate = false)
     {
         if (Sidebar is null) return;
-        var visible = !focusMode && !miniMode &&
+        var visible = !miniMode &&
             (fullscreen ? playlistOpenedInFullscreen :
                 (engine is not null || current is not null || recentView) && sidebarOpen && (ActualWidth >= 980 || narrowSidebarOverride));
         var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
@@ -34,7 +34,7 @@ public partial class MainWindow
         {
             var narrow = Controls.ActualWidth is > 0 and < 760;
             foreach (var element in new UIElement[] { SpeedButton, MiniButton })
-                element.Visibility = narrow || focusMode || miniMode ? Visibility.Collapsed : Visibility.Visible;
+                element.Visibility = narrow || miniMode ? Visibility.Collapsed : Visibility.Visible;
             Volume.Visibility = Controls.ActualWidth is > 0 and < 620 ? Visibility.Collapsed : Visibility.Visible;
         }
         if (Sidebar.Visibility != visibility)
@@ -51,8 +51,7 @@ public partial class MainWindow
     private void Reveal()
     {
         lastReveal = Stopwatch.GetTimestamp();
-        if (fullscreen || focusMode) Controls.Visibility = Visibility.Visible;
-        if (focusMode && !fullscreen && !miniMode) Header.Visibility = Visibility.Visible;
+        if (fullscreen) Controls.Visibility = Visibility.Visible;
     }
 
     private void RevealFromPointer()
@@ -82,7 +81,7 @@ public partial class MainWindow
             WindowStyle = beforeFullscreenStyle;
             ResizeMode = beforeFullscreenResize;
             SetWindowPlacement(hwnd, ref beforeFullscreen);
-            ApplyFocus();
+            ApplyChrome();
             Keyboard.Focus(PlayButton);
             return;
         }
@@ -105,7 +104,7 @@ public partial class MainWindow
             Status.Text = "Không thể chuyển sang toàn màn hình.";
             return;
         }
-        ApplyFocus();
+        ApplyChrome();
         Keyboard.Focus(this);
         Reveal();
     }
@@ -149,7 +148,7 @@ public partial class MainWindow
         Topmost = preferences.MiniTopmost;
         foreach (var button in new UIElement[] { PreviousButton, NextButton, FullscreenButton, PlaybackOptionsButton, SeekInterval })
             button.Visibility = miniMode ? Visibility.Collapsed : Visibility.Visible;
-        ApplyFocus();
+        ApplyChrome();
         Keyboard.Focus(PlayButton);
     }
 

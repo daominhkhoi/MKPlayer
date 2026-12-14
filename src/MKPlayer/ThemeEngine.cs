@@ -2,16 +2,14 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using System.Windows.Threading;
 
 namespace MKPlayer;
 
-/// <summary>User-editable theme. Colors are stored as #RRGGBB strings so settings stay JSON-friendly.</summary>
+/// <summary>Built-in theme. Colors are stored as #RRGGBB strings so settings stay JSON-friendly.</summary>
 internal sealed record ThemeSpec(string Name, string Background, string Surface, string Accent, string Accent2,
     string Text, string Border, string Highlight, string Glow, bool Light = false,
     double GradientAngle = 135, double GradientIntensity = 0.35,
-    bool Neon = false, double NeonStrength = 0.5, bool HoverGlow = true, bool BorderGlow = false,
-    bool RgbCycle = false, double RgbSpeed = 0.3, double RgbIntensity = 0.6);
+    bool Neon = false, double NeonStrength = 0.5, bool HoverGlow = true, bool BorderGlow = false);
 
 internal static class ThemeEngine
 {
@@ -29,10 +27,6 @@ internal static class ThemeEngine
         new("Chuyển sắc pha trộn", "#0A0B1A", "#15162E", "#6E8BFF", "#E25CFF", "#F1F0FF", "#2D2F5C", "#A9B7FF", "#8F7BFF", GradientIntensity: 0.7, GradientAngle: 120),
     ];
 
-    public const string CustomName = "RGB tùy chỉnh";
-    private static DispatcherTimer? cycle;
-    private static double hue;
-
     public static Color Parse(string value, Color fallback)
     {
         if (value is { Length: 7 } && value[0] == '#' &&
@@ -40,9 +34,6 @@ internal static class ThemeEngine
             return Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
         return fallback;
     }
-
-    public static bool IsHex(string value) => value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);
-    public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
     private static double Channel(byte v)
     {
@@ -65,26 +56,6 @@ internal static class ThemeEngine
 
     public static Color Mix(Color a, Color b, double t) => Color.FromRgb(
         (byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t));
-
-    public static Color FromHsv(double h, double s, double v)
-    {
-        h = ((h % 360) + 360) % 360;
-        var c = v * s;
-        var x = c * (1 - Math.Abs(h / 60 % 2 - 1));
-        var m = v - c;
-        var (r, g, b) = h switch { < 60 => (c, x, 0d), < 120 => (x, c, 0d), < 180 => (0d, c, x), < 240 => (0d, x, c), < 300 => (x, 0d, c), _ => (c, 0d, x) };
-        return Color.FromRgb((byte)Math.Round((r + m) * 255), (byte)Math.Round((g + m) * 255), (byte)Math.Round((b + m) * 255));
-    }
-
-    public static (double H, double S, double V) ToHsv(Color c)
-    {
-        double r = c.R / 255d, g = c.G / 255d, b = c.B / 255d;
-        var max = Math.Max(r, Math.Max(g, b));
-        var min = Math.Min(r, Math.Min(g, b));
-        var d = max - min;
-        var h = d == 0 ? 0 : max == r ? 60 * ((g - b) / d % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
-        return ((h + 360) % 360, max == 0 ? 0 : d / max, max);
-    }
 
     /// <summary>Resolved palette; separated from WPF so contrast rules can be unit tested.</summary>
     public sealed record Palette(Color Background, Color Surface, Color Button, Color Stroke, Color Text, Color Muted,
@@ -110,16 +81,9 @@ internal static class ThemeEngine
 
     private static SolidColorBrush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
-    public static void Apply(ResourceDictionary target, ThemeSpec spec, bool motionAllowed)
+    public static void Apply(ResourceDictionary target, ThemeSpec spec)
     {
-        StopCycle();
-        Write(target, spec, spec.Accent, spec.Accent2);
-        if (spec.RgbCycle && motionAllowed) StartCycle(target, spec);
-    }
-
-    private static void Write(ResourceDictionary target, ThemeSpec spec, string accentHex, string accent2Hex)
-    {
-        var p = Resolve(spec with { Accent = accentHex, Accent2 = accent2Hex });
+        var p = Resolve(spec);
         var intensity = Math.Clamp(spec.GradientIntensity, 0, 1);
         target["WindowBrush"] = Solid(p.Background);
         target["PanelBrush"] = Solid(p.Surface);
@@ -177,33 +141,4 @@ internal static class ThemeEngine
         return end ? new(.5 + x, .5 + y) : new(.5 - x, .5 - y);
     }
 
-    private static void StartCycle(ResourceDictionary target, ThemeSpec spec)
-    {
-        var baseColor = Parse(spec.Accent, Colors.DeepSkyBlue);
-        var (h, s, v) = ToHsv(baseColor);
-        hue = h;
-        cycle = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
-        // Slow cycle: at most ~12 degrees/s, never a flash. Only accent resources change per tick.
-        var step = Math.Clamp(spec.RgbSpeed, 0.05, 1) * 3;
-        var sat = Math.Clamp(s * (0.5 + spec.RgbIntensity / 2) + .15, 0.2, 1);
-        cycle.Tick += (_, _) =>
-        {
-            hue = (hue + step) % 360;
-            var a = FromHsv(hue, sat, Math.Max(v, .7));
-            var b = FromHsv(hue + 60, sat, Math.Max(v, .6));
-            target["AccentBrush"] = Solid(a);
-            target["Accent2Brush"] = Solid(b);
-            target["HighlightBrush"] = Solid(a);
-            var g = new LinearGradientBrush(a, b, spec.GradientAngle);
-            g.Freeze();
-            target["AccentGradientBrush"] = g;
-        };
-        cycle.Start();
-    }
-
-    public static void StopCycle()
-    {
-        cycle?.Stop();
-        cycle = null;
-    }
 }

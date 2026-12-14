@@ -114,19 +114,17 @@ public sealed class UiOverhaulTests
         var resolved = ThemeEngine.Resolve(hostile);
         Assert.True(ThemeEngine.Contrast(resolved.Text, resolved.Background) >= 4.5);
         Assert.Equal(Color.FromRgb(8, 12, 20), resolved.OnAccent);
-        Assert.Equal(11, ThemeEngine.Presets.Length + 1); // 10 presets + Custom RGB
+        Assert.Equal(10, ThemeEngine.Presets.Length);
     }
 
     [Fact]
-    public void HsvRoundTripsAndHexParses()
+    public void SettingsFromBeforeTheCleanupStillLoad()
     {
-        foreach (var hex in new[] { "#FF0000", "#00C8FF", "#123456", "#FFFFFF", "#000000" })
-        {
-            var color = ThemeEngine.Parse(hex, Colors.Transparent);
-            var (h, s, v) = ThemeEngine.ToHsv(color);
-            Assert.Equal(hex, ThemeEngine.Hex(ThemeEngine.FromHsv(h, s, v)));
-        }
-        Assert.False(ThemeEngine.IsHex("#12345"));
+        // 2.3 settings may hold removed features: custom/saved themes, audio modes, focus mode, profiles, list view.
+        var json = """{"ThemeName":"RGB tùy chỉnh","CustomTheme":{"Name":"RGB tùy chỉnh","Background":"#000000","Surface":"#111111","Accent":"#123456","Accent2":"#654321","Text":"#FFFFFF","Border":"#222222","Highlight":"#333333","Glow":"#444444","RgbCycle":true},"SavedThemes":[],"AudioPreset":"Night","FocusMode":true,"WatchProfile":"abc","LibraryGrid":false,"TooltipDelay":900,"Diagnostics":true,"ThumbnailCacheMiB":40,"SeekSeconds":30}""";
+        var prefs = System.Text.Json.JsonSerializer.Deserialize<Preferences>(json)!;
+        Assert.Equal(30, prefs.SeekSeconds);
+        Assert.Same(ThemeEngine.Presets[0], prefs.Theme);
         Assert.Equal(Colors.Red, ThemeEngine.Parse("bad", Colors.Red));
     }
 
@@ -146,15 +144,13 @@ public sealed class UiOverhaulTests
         Assert.Equal("ja", legacy.Tracks.Audio);
         Assert.Equal(30, legacy.SeekSeconds);
         Assert.True(legacy.MiniTopmost);
-        Assert.Equal(AudioPresets.Default, legacy.AudioPreset);
         Assert.True(legacy.Ambient.Enabled);
 
         using (var db = new History(folder.Path))
         {
             var prefs = new Preferences
             {
-                ThemeName = ThemeEngine.CustomName, CustomTheme = ThemeEngine.Presets[8] with { Name = ThemeEngine.CustomName, Accent = "#123456" },
-                AudioPreset = "Night", MiniTopmost = true, FocusMode = true, SeekSeconds = 600, Folders = [@"D:\Phim"],
+                ThemeName = "Neon tím", MiniTopmost = true, SeekSeconds = 600, Folders = [@"D:\Phim"],
                 Ambient = AmbientSettings.Vivid with { Dynamic = false }
             };
             prefs.FolderKinds[@"D:\Phim\Bộ A"] = MediaKind.Series;
@@ -162,9 +158,8 @@ public sealed class UiOverhaulTests
         }
         using var reopened = new History(folder.Path);
         var read = reopened.ReadSettings()!;
-        Assert.Equal("#123456", read.Theme.Accent);
-        Assert.Equal("Night", read.AudioPreset);
-        Assert.True(read.MiniTopmost && read.FocusMode);
+        Assert.Equal("Neon tím", read.Theme.Name);
+        Assert.True(read.MiniTopmost);
         Assert.Equal(600, read.SeekSeconds);
         Assert.Equal(MediaKind.Series, read.FolderKinds[@"D:\Phim\Bộ A"]);
         Assert.False(read.Ambient.Dynamic);
@@ -173,20 +168,6 @@ public sealed class UiOverhaulTests
         Assert.Equal(120, Assert.Single(reopened.List()).Position);
     }
 
-    [Fact]
-    public void AudioPresetsAreSafeAndDistinct()
-    {
-        Assert.Equal(new[] { "Default", "Action", "Music", "Dialogue", "Night" }, AudioPresets.All.Select(m => m.Id));
-        Assert.Equal("", AudioPresets.Find("Default").Filter);
-        Assert.Equal("Default", AudioPresets.Find("không tồn tại").Id);
-        foreach (var mode in AudioPresets.All.Skip(1))
-        {
-            Assert.StartsWith("lavfi=[", mode.Filter);
-            Assert.Contains("alimiter", mode.Filter); // every processed chain ends in a limiter: no clipping
-            Assert.False(string.IsNullOrWhiteSpace(mode.Description));
-        }
-        Assert.Equal(AudioPresets.All.Length, AudioPresets.All.Select(m => m.Filter).Distinct().Count());
-    }
 
     [Fact]
     public void LibraryTilesRespectManualCorrections()

@@ -230,11 +230,8 @@ internal sealed class Preferences
     public SkipMode SkipMode { get; set; }
     public int SeekSeconds { get; set; } = 5;
     public bool AutoResume { get; set; }
-    public bool Diagnostics { get; set; }
     public bool ReduceMotion { get; set; }
     public bool MiniTopmost { get; set; }
-    public string WatchProfile { get; set; } = History.DefaultProfile;
-    public int ThumbnailCacheMiB { get; set; } = 12;
     public string[] Folders { get; set; } = [];
     public int NextDelay { get; set; }
     public double Volume { get; set; } = 80;
@@ -244,21 +241,15 @@ internal sealed class Preferences
     public double Completion { get; set; } = .95;
     // 2.1 UI/UX settings. Stored inside the existing user_settings JSON payload: no schema change needed.
     public string ThemeName { get; set; } = ThemeEngine.Presets[0].Name;
-    public ThemeSpec? CustomTheme { get; set; }
-    public List<ThemeSpec> SavedThemes { get; set; } = [];
     public AmbientSettings Ambient { get; set; } = AmbientSettings.Balanced;
-    public string AudioPreset { get; set; } = MKPlayer.AudioPresets.Default;
-    public bool FocusMode { get; set; }
     public bool SidebarOpen { get; set; } = true;
-    public bool LibraryGrid { get; set; } = true;
     public bool RescanOnStart { get; set; } = true;
     public bool CheckUpdates { get; set; } = true;
-    public int TooltipDelay { get; set; } = 450;
     public Dictionary<string, MediaKind> FolderKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, long> FolderScans { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public ThemeSpec Theme => ThemeName == ThemeEngine.CustomName && CustomTheme is not null ? CustomTheme
-        : SavedThemes.FirstOrDefault(t => t.Name == ThemeName) ?? ThemeEngine.Presets.FirstOrDefault(t => t.Name == ThemeName) ?? ThemeEngine.Presets[0];
+    // Unknown names (removed custom/saved themes from older versions) fall back to the default preset.
+    public ThemeSpec Theme => ThemeEngine.Presets.FirstOrDefault(t => t.Name == ThemeName) ?? ThemeEngine.Presets[0];
     private static string FilePath => Path.Combine(History.Data, "settings.json");
     public static Preferences Load() => File.Exists(FilePath) ? JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FilePath)) ?? new() : new();
     public void Save()

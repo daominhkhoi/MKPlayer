@@ -35,3 +35,13 @@
 - Bộ cài có tùy chọn mở MK Player sau khi cài.
 - Mỗi bản phát hành kèm `update.json` (phiên bản, dung lượng, SHA-256) do `scripts/package.ps1` tạo.
 - Sửa: hết video khi máy bận không còn bị báo nhầm là tệp hỏng.
+
+## 2.4.0
+
+Gọn hơn: bỏ các chức năng ít dùng để giao diện và cài đặt dễ hiểu hơn. Dữ liệu xem, thư viện và cài đặt cũ vẫn giữ nguyên.
+
+- Giao diện: chỉ còn chọn 10 chủ đề có sẵn. Bỏ bộ chỉnh màu RGB/HEX/HSV, lưu chủ đề riêng, tinh chỉnh neon/chuyển sắc, hoạt ảnh đổi màu RGB và chỉnh độ trễ chú thích. Ai đang dùng chủ đề tự tạo sẽ về "Tối mặc định".
+- Trình phát: bỏ lặp đoạn A–B, tua theo keyframe, tiến một khung hình (phím .), ép tỷ lệ trong menu (vẫn chỉnh được trong Chất lượng hình ảnh) và bảng chẩn đoán phát.
+- Âm thanh: bỏ 5 chế độ âm thanh và ô ngôn ngữ ưu tiên; nút âm thanh chỉ còn chọn luồng âm thanh. Bỏ mục Cài đặt › Âm thanh.
+- Bỏ chế độ tập trung (Ctrl+F), nhật ký chẩn đoán và chỉnh bộ nhớ đệm ảnh xem trước.
+- Thư viện: bỏ hồ sơ xem (luôn dùng hồ sơ mặc định; tiến độ của hồ sơ khác vẫn nằm trong cơ sở dữ liệu), chọn poster cục bộ, bộ lọc "Cần xác nhận" và dạng danh sách (luôn hiện poster).

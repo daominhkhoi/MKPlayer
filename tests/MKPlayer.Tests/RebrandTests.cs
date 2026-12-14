@@ -19,7 +19,7 @@ public sealed class RebrandTests
             db.Save(new Progress(@"D:\Phim\Tập 02.mkv", 1440, 1440, 1, 11, 1, "m2", "fp2", true), manual: true);
             db.SaveEpisode(@"D:\Phim\Tập 02.mkv", new(new("Phim", 1, 2), 3, "Tập hai"));
             db.SaveBookmark(new Bookmark("b1", "m1", 30, "cũ", "", DateTimeOffset.UnixEpoch), 1440);
-            db.SaveSettings(new Preferences { Folders = [@"D:\Phim"], SeekSeconds = 600, ThemeName = "Neon tím", AudioPreset = "Night" });
+            db.SaveSettings(new Preferences { Folders = [@"D:\Phim"], SeekSeconds = 600, ThemeName = "Neon tím" });
         }
         File.WriteAllText(Path.Combine(legacy, "settings.json"), "{\"SeekSeconds\":30}");
         var before = Hash(Path.Combine(legacy, "history.db"));

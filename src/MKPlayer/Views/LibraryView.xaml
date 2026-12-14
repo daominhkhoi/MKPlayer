@@ -49,20 +49,6 @@
                 </StackPanel>
             </Button>
         </DataTemplate>
-        <DataTemplate x:Key="ListTile">
-            <Button Style="{StaticResource TileButton}" Margin="0,3" Click="TileClicked" MouseDoubleClick="TileDoubleClicked" PreviewMouseRightButtonUp="TileMenu" AutomationProperties.Name="{Binding Title}"
-                    ToolTip="Bấm để xem chi tiết · bấm ▶ hoặc bấm đúp để phát">
-                <DockPanel Margin="12,8">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Click="TilePlay" Margin="8,0,0,0" AutomationProperties.Name="Phát" ToolTip="Phát"/>
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="20" Width="36" Foreground="{DynamicResource AccentBrush}"/>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <StackPanel>
-                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-                    </StackPanel>
-                </DockPanel>
-            </Button>
-        </DataTemplate>
         <ItemsPanelTemplate x:Key="RowPanel"><UniformGrid Rows="1" Columns="{Binding Columns}"/></ItemsPanelTemplate>
     </UserControl.Resources>
 
@@ -123,18 +109,11 @@
         <!-- CENTER: collections -->
         <DockPanel Grid.Column="1" Margin="20,16,12,12">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ComboBox x:Name="ProfilePicker" Width="160" DisplayMemberPath="Label" SelectionChanged="ProfileChanged" AutomationProperties.Name="Hồ sơ xem"
-                              local:Help.Text="Hồ sơ xem|Mỗi hồ sơ có tiến độ và danh sách tiếp tục xem riêng."/>
-                    <Button Style="{StaticResource IconButton}" Content="&#xE8FA;" Click="NewProfile" local:Help.Text="Hồ sơ mới|Tạo hồ sơ xem cục bộ, không cần tài khoản."/>
-                </StackPanel>
                 <TextBlock x:Name="Heading" Text="Thư viện" Style="{StaticResource PageTitle}"/>
             </DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <ComboBox x:Name="SortPicker" Width="150" SelectionChanged="FilterChanged" AutomationProperties.Name="Sắp xếp" local:Help.Text="Sắp xếp|Theo tên, xem gần nhất, mới thêm hoặc thời lượng."/>
-                    <RadioButton x:Name="GridMode" Style="{StaticResource SegmentButton}" Tag="&#xE80A;" GroupName="LibView" Margin="8,0,0,0" Checked="ViewChanged" local:Help.Text="Dạng lưới|Hiển thị poster lớn."/>
-                    <RadioButton x:Name="ListMode" Style="{StaticResource SegmentButton}" Tag="&#xE8FD;" GroupName="LibView" Checked="ViewChanged" local:Help.Text="Dạng danh sách|Hiển thị gọn, nhiều mục hơn."/>
                 </StackPanel>
                 <TextBox x:Name="Query" Tag="Tìm phim, tập hoặc series…" TextChanged="FilterChanged" Margin="0,0,12,0" AutomationProperties.Name="Tìm trong thư viện"
                          local:Help.Text="Tìm trong thư viện|Tìm theo tên phim, tên tập hoặc tên series."/>
@@ -147,8 +126,6 @@
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Thư mục" Tag="&#xE8B7;" Checked="FilterChanged" Visibility="Collapsed"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Đang xem" Tag="&#xE768;" Checked="FilterChanged"/>
                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Đã xem" Tag="&#xE73E;" Checked="FilterChanged"/>
-                <RadioButton Style="{StaticResource SegmentButton}" GroupName="LibFilter" Content="Cần xác nhận" Tag="&#xE9CE;" Checked="FilterChanged"
-                             local:Help.Text="Cần xác nhận|Các mục nhận diện chưa chắc chắn. Mở để xác nhận phim lẻ hoặc phim bộ."/>
             </WrapPanel>
             <Grid>
                 <ListBox x:Name="Results" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
@@ -161,14 +138,7 @@
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <ItemsControl ItemsSource="{Binding Items}" ItemsPanel="{StaticResource RowPanel}">
-                                <ItemsControl.Style>
-                                    <Style TargetType="ItemsControl">
-                                        <Setter Property="ItemTemplate" Value="{StaticResource ListTile}"/>
-                                        <Style.Triggers><DataTrigger Binding="{Binding Poster}" Value="True"><Setter Property="ItemTemplate" Value="{StaticResource PosterTile}"/></DataTrigger></Style.Triggers>
-                                    </Style>
-                                </ItemsControl.Style>
-                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding Items}" ItemsPanel="{StaticResource RowPanel}" ItemTemplate="{StaticResource PosterTile}"/>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -196,7 +166,6 @@
                         <TextBlock Text="Phân loại tự động" FontWeight="SemiBold"/>
                         <TextBlock x:Name="ReviewText" Style="{StaticResource Caption}" Margin="0,2,0,8"/>
                         <WrapPanel>
-                            <Button Content="Xác nhận" Style="{StaticResource AccentButton}" Click="ConfirmKind" Margin="0,0,6,6" local:Help.Text="Xác nhận phân loại|Giữ kết quả này. Lần quét sau sẽ không ghi đè."/>
                             <Button Content="Là phim lẻ" Click="MarkMovie" Margin="0,0,6,6" local:Help.Text="Đánh dấu phim lẻ|Coi mỗi video trong thư mục là một phim riêng."/>
                             <Button Content="Là phim bộ" Click="MarkSeries" Margin="0,0,6,6" local:Help.Text="Đánh dấu phim bộ|Gộp các video trong thư mục thành một series."/>
                         </WrapPanel>

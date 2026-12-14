@@ -14,7 +14,6 @@ public partial class LibraryView : UserControl
     private History? database;
     private Preferences preferences = new();
     private ThumbnailCache? thumbnails;
-    private Func<string, bool>? switchProfile;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? scan, query;
     private FolderWatcher? watcher;
@@ -40,16 +39,11 @@ public partial class LibraryView : UserControl
         Dispatcher.ShutdownStarted += (_, _) => { disposed = true; lifetime.Cancel(); scan?.Cancel(); query?.Cancel(); watcher?.Dispose(); };
     }
 
-    internal void Attach(History history, Preferences prefs, ThumbnailCache cache, Func<string, bool> profileSwitch)
+    internal void Attach(History history, Preferences prefs, ThumbnailCache cache)
     {
         database = history;
         preferences = prefs;
         thumbnails = cache;
-        switchProfile = profileSwitch;
-        refreshing = true;
-        (prefs.LibraryGrid ? GridMode : ListMode).IsChecked = true;
-        refreshing = false;
-        LoadProfiles();
         watcher = new FolderWatcher(recursive: true, TimeSpan.FromSeconds(3));
         watcher.Changed += roots => _ = Scan(roots);
         watcher.Watch(prefs.Folders);
@@ -88,17 +82,6 @@ public partial class LibraryView : UserControl
     }
 
     // ---------------- data ----------------
-    private void LoadProfiles()
-    {
-        if (database is null) return;
-        var previous = refreshing;
-        refreshing = true;
-        var profiles = database.Profiles();
-        ProfilePicker.ItemsSource = profiles;
-        ProfilePicker.SelectedItem = profiles.FirstOrDefault(item => item.Id == database.ProfileId);
-        refreshing = previous;
-    }
-
     private async Task Reload()
     {
         if (database is null) return;
@@ -190,14 +173,6 @@ public partial class LibraryView : UserControl
 
     private void FilterChanged(object sender, RoutedEventArgs e) => Rebuild();
 
-    private void ViewChanged(object sender, RoutedEventArgs e)
-    {
-        if (refreshing || !initialized) return;
-        preferences.LibraryGrid = GridMode.IsChecked == true;
-        TrySave();
-        Rebuild();
-    }
-
     private int FilterIndex => Segments.Children.OfType<RadioButton>().ToList().FindIndex(r => r.IsChecked == true);
 
     private async void Rebuild()
@@ -210,15 +185,14 @@ public partial class LibraryView : UserControl
         var filter = FilterIndex;
         var sort = SortPicker.SelectedIndex;
         var root = SelectedRoot;
-        var poster = GridMode.IsChecked == true;
-        var columns = poster ? Math.Clamp((int)(Math.Max(300, ActualWidth - 640) / 210), 2, 6) : 1;
+        var columns = Math.Clamp((int)(Math.Max(300, ActualWidth - 640) / 210), 2, 6);
         var source = tiles;
         Heading.Text = root is null ? "Thư viện" : Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
         try
         {
             await Task.Delay(80, work.Token);
             var result = await Task.Run(() => LibraryTiles.Query(source, text, filter, sort, root, work.Token)
-                .Chunk(columns).Select(chunk => new TileRow(chunk, poster, columns)).ToArray(), work.Token);
+                .Chunk(columns).Select(chunk => new TileRow(chunk, columns)).ToArray(), work.Token);
             if (query != work || disposed) return;
             Results.ItemsSource = result;
             EmptyState.Visibility = result.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -368,30 +342,6 @@ public partial class LibraryView : UserControl
         await Reload();
     }
 
-    // ---------------- profiles ----------------
-    private async void ProfileChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!initialized || refreshing || ProfilePicker.SelectedItem is not WatchProfile profile || switchProfile is null) return;
-        if (!switchProfile(profile.Id)) { LoadProfiles(); return; }
-        await Reload();
-    }
-
-    private async void NewProfile(object sender, RoutedEventArgs e)
-    {
-        if (database is null || switchProfile is null) return;
-        var values = Ask("Hồ sơ mới", ("Tên hiển thị", ""), ("Biểu tượng (một ký tự)", "●"));
-        if (values is null || string.IsNullOrWhiteSpace(values[0])) return;
-        try
-        {
-            var profile = new WatchProfile(Guid.NewGuid().ToString("N"), values[0], string.IsNullOrWhiteSpace(values[1]) ? "●" : values[1]);
-            database.SaveProfile(profile);
-            switchProfile(profile.Id);
-            LoadProfiles();
-            await Reload();
-        }
-        catch (IOException ex) { ScanStatus.Text = ex.Message; }
-    }
-
     // ---------------- tiles ----------------
     private static LibraryTile? TileOf(object sender) => (sender as FrameworkElement)?.DataContext as LibraryTile;
 
@@ -443,11 +393,11 @@ public partial class LibraryView : UserControl
             "Phát|Phát tập đang xem dở, hoặc tập chưa xem đầu tiên.");
         if (tile.Kind == TileKind.Series)
             AddAction("Đổi tên / gộp", "", false, async () => await RenameSeries(tile), "Đổi tên hoặc gộp series|Nhập tên series đã có để gộp hai nhóm.");
-        AddAction("Thêm…", "", false, () => TileMenuFor(tile, DetailActions), "Thao tác khác|Chọn poster, sửa thông tin, tìm lại tệp.");
+        AddAction("Thêm…", "", false, () => TileMenuFor(tile, DetailActions), "Thao tác khác|Sửa thông tin, tìm lại tệp.");
         var dir = tile.Folder;
         ReviewBox.Visibility = dir is null ? Visibility.Collapsed : Visibility.Visible;
         ReviewText.Text = tile.Manual ? "Bạn đã xác nhận phân loại của thư mục này." :
-            $"Đề xuất: {(tile.Kind == TileKind.Series ? "phim bộ" : "phim lẻ")} · độ tin cậy {tile.Confidence:P0}. Xác nhận hoặc sửa nếu chưa đúng.";
+            $"Đề xuất: {(tile.Kind == TileKind.Series ? "phim bộ" : "phim lẻ")} · độ tin cậy {tile.Confidence:P0}. Sửa nếu chưa đúng.";
         EpisodesHeading.Text = tile.Kind == TileKind.Series ? $"Các tập ({tile.Items.Count})" : "Tệp";
         DetailEpisodes.ItemsSource = tile.Items;
         DetailEpisodes.ContextMenu = new ContextMenu();
@@ -476,7 +426,6 @@ public partial class LibraryView : UserControl
         Add(menu, "Phát", async () => await Play(card));
         Add(menu, "Sửa mùa, tập, thứ tự…", async () => await EditItem(card));
         Add(menu, "Tách khỏi series (thành phim lẻ)", async () => await Split(card));
-        Add(menu, "Chọn poster cục bộ…", async () => await PickPoster(card));
         Add(menu, "Tìm lại tệp…", async () => await FindMoved(card.Media));
     }
 
@@ -504,8 +453,8 @@ public partial class LibraryView : UserControl
         if (tile.Sample is { } sample)
         {
             menu.Items.Add(new Separator());
-            Add(menu, "Chọn poster cục bộ…", async () => await PickPoster(sample));
-            Add(menu, "Dùng ảnh tự động", async () => await SaveItem(sample.Media with { Poster = null }));
+            // Posters picked in older versions can still be cleared.
+            if (sample.Media.Poster is not null) Add(menu, "Dùng ảnh tự động", async () => await SaveItem(sample.Media with { Poster = null }));
             if (tile.Kind == TileKind.Movie) Add(menu, "Sửa thông tin…", async () => await EditItem(sample));
             Add(menu, "Tìm lại tệp…", async () => await FindMoved(sample.Media));
         }
@@ -513,10 +462,6 @@ public partial class LibraryView : UserControl
     }
 
     // ---------------- corrections (persisted; scans never overwrite them) ----------------
-    private async void ConfirmKind(object sender, RoutedEventArgs e)
-    {
-        if (selected?.Folder is { } dir) await SetKind(dir, selected.Kind == TileKind.Series ? MediaKind.Series : MediaKind.Movie);
-    }
     private async void MarkMovie(object sender, RoutedEventArgs e) { if (selected?.Folder is { } dir) await SetKind(dir, MediaKind.Movie); }
     private async void MarkSeries(object sender, RoutedEventArgs e) { if (selected?.Folder is { } dir) await SetKind(dir, MediaKind.Series); }
 
@@ -535,12 +480,6 @@ public partial class LibraryView : UserControl
         if (database is null) return;
         try { database.SaveCatalog([media], CancellationToken.None); await Reload(); }
         catch (IOException ex) { ScanStatus.Text = ex.Message; }
-    }
-
-    private async Task PickPoster(LibraryCard card)
-    {
-        var file = new OpenFileDialog { Filter = "Ảnh|*.jpg;*.jpeg;*.png;*.webp" };
-        if (file.ShowDialog(Window.GetWindow(this)) == true) await SaveItem(card.Media with { Poster = file.FileName });
     }
 
     private async Task EditItem(LibraryCard card)

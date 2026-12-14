@@ -38,9 +38,8 @@ public partial class MainWindow : Window
     private Progress? saved;
     private double duration = double.NaN, position = double.NaN;
     private double? resume;
-    private bool ready, dragging, updating, paused, resumePending, dirty, fullscreen, muted, pauseOnLoad, keyframeSeek, protectResumeProgress;
+    private bool ready, dragging, updating, paused, resumePending, dirty, fullscreen, muted, pauseOnLoad, protectResumeProgress;
     private long generation;
-    private string? lastPlaybackError;
     private string SeekPhase => engine is null ? "Chờ mở tệp" : !ready ? "Đang tải" :
         seek.TimedOut ? "Chờ phản hồi tua" : seek.InFlight.HasValue ? "Đang tua" :
         seek.Requested.HasValue ? "Chờ tua" : !double.IsFinite(position) ? "Sẵn sàng" : paused ? "Tạm dừng" : "Đang phát";
@@ -56,8 +55,6 @@ public partial class MainWindow : Window
         {
             database = new();
             preferences = database.ReadSettings() ?? preferences;
-            database.ProfileId = database.Profiles().Any(profile => profile.Id == preferences.WatchProfile)
-                ? preferences.WatchProfile : History.DefaultProfile;
             foreach (var item in database.List()) history.TryAdd(item.Path, item);
             foreach (var edit in database.EpisodeEdits()) episodeEdits[edit.Key] = edit.Value;
             catalog = database.Catalog();
@@ -66,7 +63,7 @@ public partial class MainWindow : Window
 
         Tag = !preferences.ReduceMotion && !preferences.Video.LowPower && SystemParameters.ClientAreaAnimation;
         ApplyTheme();
-        thumbnailCache.SetLimit(Math.Clamp(preferences.ThumbnailCacheMiB, 0, 64) * 1024 * 1024);
+        thumbnailCache.SetLimit(12 * 1024 * 1024);
         Volume.Value = double.IsFinite(preferences.Volume) ? Math.Clamp(preferences.Volume, 0, 100) : 80;
         Timeline.PreviewMouseLeftButtonDown += (_, e) =>
         {
@@ -109,7 +106,6 @@ public partial class MainWindow : Window
         PreviewKeyDown += Keys;
         Timeline.MouseLeave += (_, _) => CloseThumbnail();
         Timeline.IsVisibleChanged += (_, _) => { if (!Timeline.IsVisible) CloseThumbnail(); };
-        Timeline.SizeChanged += (_, _) => RenderMarkers();
         PreviewMouseMove += (_, _) => RevealFromPointer();
         PreviewGotKeyboardFocus += (_, _) => Reveal();
         Activated += (_, _) => { if (fullscreen) Topmost = true; };
@@ -178,8 +174,7 @@ public partial class MainWindow : Window
             var fingerprint = await Task.Run(() => MediaIdentity.Sample(file));
             if (request != generation) return;
             if (!Save(pendingEof && completionAtEof, checkpoint: true)) return;
-            var resolved = MediaIdentity.Resolve(file, fingerprint, history, database?.Indexed(path),
-                allowMove: database?.ProfileId is null or History.DefaultProfile);
+            var resolved = MediaIdentity.Resolve(file, fingerprint, history, database?.Indexed(path));
             var oldPath = history.Values.FirstOrDefault(item => item.MediaId == resolved.MediaId)?.Path;
             Release();
             current = path;
@@ -213,7 +208,6 @@ public partial class MainWindow : Window
             dirty = false;
             paused = true;
             pauseOnLoad = protectResumeProgress = false;
-            lastPlaybackError = null;
             errorPath = null;
             MediaTitle.Text = Path.GetFileNameWithoutExtension(path);
             Status.Text = "Đang mở video…";
@@ -228,7 +222,6 @@ public partial class MainWindow : Window
             engine.Command("set", "volume", Volume.Value.ToString(CultureInfo.InvariantCulture));
             if (muted) engine.Command("set", "mute", "yes");
             preferences.Tracks.Apply(engine);
-            AudioPresets.Apply(engine, preferences.AudioPreset);
             engine.Command("set", "speed", speed.ToString(CultureInfo.InvariantCulture));
             engine.Command("loadfile", path);
             StartAmbient();
@@ -327,10 +320,10 @@ public partial class MainWindow : Window
         return dialog.ShowDialog() == true;
     }
 
-    private bool processingEvents, waitingSeekPosition, activeKeyframeSeek;
+    private bool processingEvents, waitingSeekPosition;
     private void Tick(object? sender, EventArgs e)
     {
-        if (fullscreen || focusMode)
+        if (fullscreen)
         {
             CheckNativePointer();
             if (paused || !ready) Controls.Visibility = Visibility.Visible;
@@ -355,19 +348,19 @@ public partial class MainWindow : Window
                 if (seek.OnEvent(ev))
                     FinishSeek(false, $"Không tua được video (libmpv {ev.Error}).");
                 else if (ev.Id == 5 && ev.Error < 0 && ev.Request == 0)
-                    Status.Text = lastPlaybackError = $"Lệnh phát thất bại (libmpv {ev.Error}).";
+                    Status.Text = $"Lệnh phát thất bại (libmpv {ev.Error}).";
                 if (ev.Id == 3 && ev.Request == MpvEngine.SeekPositionRequest)
                 {
                     waitingSeekPosition = false;
                     if (seek.CanConfirm && seek.InFlight is double requestedTarget && ev.Position is double actual &&
-                        SeekState.Valid(actual, duration) && SeekState.FellShort(requestedTarget, actual, activeKeyframeSeek))
+                        SeekState.Valid(actual, duration) && SeekState.FellShort(requestedTarget, actual, false))
                     {
                         Save();
                         PlaybackInterrupted($"Không đọc được mốc {SeekState.Format(requestedTarget)}; bộ phát chỉ tới {SeekState.Format(actual)}. Tệp có thể thiếu dữ liệu hoặc lỗi chỉ mục. Bấm Phát để trở lại vị trí đã lưu.");
                         return;
                     }
                     if (seek.CanConfirm && ev.Position is double sample && SeekState.Valid(sample, duration)
-                        && (sample > 0 || seek.InFlight <= .5 || activeKeyframeSeek))
+                        && (sample > 0 || seek.InFlight <= .5))
                     {
                         position = sample;
                         confirmedZero = sample == 0;
@@ -389,7 +382,7 @@ public partial class MainWindow : Window
                 if (ev.Reason == 0 && ready && eofGate.Accept(player))
                 {
                     pendingEof = true;
-                    completionAtEof = !loopEnabled && !resumePending &&
+                    completionAtEof = !resumePending &&
                         SeekState.CompletesAt(seek.Requested ?? seek.InFlight, player.LastDecodedPosition, position, duration);
                     if (Save(completionAtEof)) FinishEof();
                     return;
@@ -420,14 +413,14 @@ public partial class MainWindow : Window
                     catch (InvalidOperationException)
                     {
                         seek.Timeout();
-                        Status.Text = lastPlaybackError = "Không đọc được vị trí sau khi tua. Hãy mở lại video nếu cần.";
+                        Status.Text = "Không đọc được vị trí sau khi tua. Hãy mở lại video nếu cần.";
                         if (resumePending) FinishSeek(false, Status.Text);
                     }
                 }
                 if (!seek.TimedOut && Stopwatch.GetElapsedTime(seekStarted).TotalSeconds > 15)
                 {
                     seek.Timeout();
-                    Status.Text = lastPlaybackError = "Tua phản hồi chậm. Có thể dừng hoặc mở lại video nếu cần.";
+                    Status.Text = "Tua phản hồi chậm. Có thể dừng hoặc mở lại video nếu cần.";
                     if (resumePending)
                     {
                         resumePending = false;
@@ -441,8 +434,7 @@ public partial class MainWindow : Window
             {
 
                 seekStarted = lastInteraction = Stopwatch.GetTimestamp();
-                activeKeyframeSeek = keyframeSeek && !resumePending && !queuedExact;
-                try { seek.Bind(player.Seek(target, activeKeyframeSeek)); }
+                try { seek.Bind(player.Seek(target)); }
                 catch (InvalidOperationException ex) { FinishSeek(false, "Không gửi được lệnh tua."); Error("Không gửi được lệnh tua.", ex); }
             }
             if (!confirmedThisTick && !seek.Busy && !resumePending && SeekState.Valid(measuredPosition, duration)
@@ -473,13 +465,12 @@ public partial class MainWindow : Window
             if (!wasPaused && paused) Save(checkpoint: true);
             else if (Stopwatch.GetElapsedTime(lastSave).TotalSeconds >= 5) Save();
             UpdateSkip();
-            if ((fullscreen || focusMode) && !paused && !dragging && !Controls.IsMouseOver && !Header.IsMouseOver && SkipButton.Visibility != Visibility.Visible &&
+            if (fullscreen && !paused && !dragging && !Controls.IsMouseOver && !Header.IsMouseOver && SkipButton.Visibility != Visibility.Visible &&
                 !(keyboardControls && Controls.IsKeyboardFocusWithin) && !AnyMenuOpen &&
                 Stopwatch.GetElapsedTime(lastReveal).TotalSeconds > 3)
             {
                 if (Controls.IsKeyboardFocusWithin) Keyboard.Focus(this);
                 Controls.Visibility = Visibility.Collapsed;
-                if (focusMode) Header.Visibility = Visibility.Collapsed;
             }
         }
         catch (Exception ex)
@@ -495,15 +486,13 @@ public partial class MainWindow : Window
     {
         seek.Finish();
         Status.Text = message ?? "Sẵn sàng";
-        if (!success) lastPlaybackError = Status.Text;
         if (!resumePending) return;
         resumePending = false;
         protectResumeProgress = !success;
         engine?.Command("set", "pause", pauseOnLoad ? "yes" : "no");
     }
-    private bool queuedExact;
 
-    private void Queue(double target, bool exact = false)
+    private void Queue(double target)
     {
         if (!ready || resumePending || seek.TimedOut) return;
         if (engine?.ObservedFlag("seekable") != true || !SeekState.Valid(target, duration))
@@ -511,8 +500,6 @@ public partial class MainWindow : Window
             Status.Text = "Video hiện tại không hỗ trợ tua đến vị trí này.";
             return;
         }
-        if (loopEnabled && (target < loopA || target >= loopB)) ApplyLoop(false);
-        queuedExact = exact;
         seek.Queue(target, duration);
         Status.Text = "Đang tua…";
     }
@@ -544,7 +531,7 @@ public partial class MainWindow : Window
         resumeAfterEarlyEnd = true;
         EmptyTitle.Text = "Không đọc được đoạn video này";
         EmptyHint.Text = message;
-        Status.Text = lastPlaybackError = message;
+        Status.Text = message;
         Refresh();
     }
 
@@ -651,13 +638,11 @@ public partial class MainWindow : Window
         }
         ++generation;
         timer.Stop();
-        videoDiagnostics?.Stop();
         autoAdvance?.Cancel();
         playingFolder.Dispose();
         updateLifetime.Cancel();
 
         preferences.Volume = Volume.Value;
-        ThemeEngine.StopCycle();
         try { PersistSettings(preferences); } catch (Exception ex) { Error("Không lưu được cài đặt.", ex); }
         Release();
         database?.Dispose();
@@ -788,7 +773,7 @@ public partial class MainWindow : Window
         if (!file.Exists) { Status.Text = "Không tìm thấy tệp."; return; }
         try
         {
-            var item = path == current && saved is not null ? saved : MediaIdentity.Resolve(file, MediaIdentity.Sample(file), history, database?.Indexed(path), allowMove: database?.ProfileId is null or History.DefaultProfile);
+            var item = path == current && saved is not null ? saved : MediaIdentity.Resolve(file, MediaIdentity.Sample(file), history, database?.Indexed(path));
             item = item with { Mark = mark };
             item = Write(item, manual: true);
             if (path == current) saved = item;
@@ -811,7 +796,7 @@ public partial class MainWindow : Window
     private void Filter(object sender, TextChangedEventArgs e) => Refresh();
     private void ToggleList(object sender, RoutedEventArgs e)
     {
-        if (miniMode || focusMode) { SyncToggles(); return; }
+        if (miniMode) { SyncToggles(); return; }
         if (fullscreen) playlistOpenedInFullscreen = !playlistOpenedInFullscreen;
         else
         {
@@ -853,11 +838,11 @@ public partial class MainWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
-        if (key == Key.Tab && (fullscreen || focusMode)) { keyboardControls = true; Reveal(); }
+        if (key == Key.Tab && fullscreen) { keyboardControls = true; Reveal(); }
         if (key == Key.Escape && autoAdvance is not null) { autoAdvance.Cancel(); e.Handled = true; return; }
-        if (key == Key.Escape && (fullscreen || miniMode || focusMode))
+        if (key == Key.Escape && (fullscreen || miniMode))
         {
-            if (fullscreen) ToggleFullscreen(); else if (miniMode) ToggleMini(); else ToggleFocus();
+            if (fullscreen) ToggleFullscreen(); else ToggleMini();
             e.Handled = true; return;
         }
         if (key == Key.F1) { ShowShortcuts(this, e); e.Handled = true; return; }
@@ -868,7 +853,6 @@ public partial class MainWindow : Window
             if (page is { } target) { ShowPage(target); e.Handled = true; return; }
             if (key == Key.I) { ToggleMini(); e.Handled = true; return; }
             if (key == Key.T) { TogglePin(this, e); e.Handled = true; return; }
-            if (key == Key.F && PlayerPage.IsVisible) { ToggleFocus(); e.Handled = true; return; }
             if (key == Key.O) { OpenVideo(this, e); e.Handled = true; return; }
         }
         if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.O) { OpenFolder(this, e); e.Handled = true; return; }
@@ -889,7 +873,6 @@ public partial class MainWindow : Window
             case Key.F when mods == ModifierKeys.None: ToggleFullscreen(); break;
             case Key.L when mods == ModifierKeys.Control: ToggleList(this, e); break;
             case Key.S when mods == ModifierKeys.Control: Screenshot(this, e); break;
-            case Key.OemPeriod when mods == ModifierKeys.None: Command("frame-step"); break;
             case Key.M when mods == ModifierKeys.None: ToggleMute(this, e); break;
             case Key.N when mods == ModifierKeys.None: Navigate(1); break;
             case Key.P when mods == ModifierKeys.None: Navigate(-1); break;
@@ -975,12 +958,6 @@ public partial class MainWindow : Window
         var playback = new MenuItem { Header = "Phát" };
         AddItem(playback, "Tốc độ…", () => Speed(SpeedButton, e));
         AddItem(playback, "Đến thời điểm…", () => Jump(this, e));
-        AddItem(playback, keyframeSeek ? "Chuyển sang tua chính xác" : "Tua nhanh theo keyframe", () =>
-        {
-            keyframeSeek = !keyframeSeek;
-            Status.Text = keyframeSeek ? "Chế độ tua nhanh theo keyframe." : "Chế độ tua chính xác.";
-        });
-        AddItem(playback, "Tiến một khung hình", () => Command("frame-step"));
         AddItem(playback, "Bật/tắt lặp video", () => Command("cycle-values", "loop-file", "inf", "no"));
         AddItem(playback, loopPlaylist ? "Tắt lặp danh sách tập" : "Lặp danh sách tập", () => loopPlaylist = !loopPlaylist);
         AddItem(playback, "Dừng phát", () => Stop(this, e));
@@ -988,21 +965,11 @@ public partial class MainWindow : Window
         var segments = new MenuItem { Header = "Mở đầu và phần kết" };
         foreach (var item in SkipMenuItems()) segments.Items.Add(item);
         menu.Items.Add(segments);
-        var loop = new MenuItem { Header = "Lặp đoạn A–B" };
-        AddItem(loop, $"Đặt A tại vị trí đang phát{PointLabel(loopA)}", () => SetLoopPoint(true));
-        AddItem(loop, $"Đặt B tại vị trí đang phát{PointLabel(loopB)}", () => SetLoopPoint(false));
-        AddItem(loop, loopEnabled ? "Tắt lặp A–B" : "Bật lặp A–B", () => ApplyLoop(!loopEnabled));
-        AddItem(loop, "Xóa khoảng lặp", () => { ApplyLoop(false); loopA = loopB = null; RenderMarkers(); });
-        menu.Items.Add(loop);
         var picture = new MenuItem { Header = "Hình ảnh" };
         AddItem(picture, "Chất lượng hình ảnh…", EditVideoQuality);
-        AddItem(picture, "Tỷ lệ gốc", () => Command("set", "video-aspect-override", "-1"));
-        AddItem(picture, "Tỷ lệ 16:9", () => Command("set", "video-aspect-override", "16:9"));
-        AddItem(picture, "Tỷ lệ 4:3", () => Command("set", "video-aspect-override", "4:3"));
         AddItem(picture, "Chụp ảnh màn hình", () => Screenshot(this, e));
         menu.Items.Add(picture);
         menu.Items.Add(new Separator());
-        Add(menu, "Chẩn đoán phát", PlaybackDiagnostics);
         Add(menu, "Cài đặt trình phát…", () => ShowPage(Page.Settings, "Phát"));
         menu.IsOpen = true;
     }
@@ -1047,19 +1014,8 @@ public partial class MainWindow : Window
 
     private void Error(string message, Exception e)
     {
-        Status.Text = lastPlaybackError = message;
+        Status.Text = message;
         Trace.TraceError("{0} {1} 0x{2:X8}", message, e.GetType().Name, e.HResult);
-        if (!preferences.Diagnostics) return;
-        try
-        {
-            Directory.CreateDirectory(History.Data);
-            var log = new FileInfo(Path.Combine(History.Data, "diagnostics.jsonl"));
-            if (log.Exists && log.Length > 512 * 1024) File.Move(log.FullName, log.FullName + ".old", true);
-            var entry = new { time = DateTimeOffset.UtcNow, level = "error", message, type = e.GetType().Name, code = e.HResult };
-            File.AppendAllText(log.FullName, System.Text.Json.JsonSerializer.Serialize(entry) + Environment.NewLine);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
     }
 }
 

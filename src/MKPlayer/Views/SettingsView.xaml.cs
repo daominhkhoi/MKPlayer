@@ -15,7 +15,7 @@ public partial class SettingsView : UserControl
     private string category = "Giao diện";
     private static readonly (string Name, string Glyph)[] Sections =
     [
-        ("Giao diện", ""), ("Phát", ""), ("Âm thanh", ""), ("Nền ambient", ""),
+        ("Giao diện", ""), ("Phát", ""), ("Nền ambient", ""),
         ("Thư viện", ""), ("Phím tắt", ""), ("Hiệu năng", ""), ("Giới thiệu", "")
     ];
 
@@ -52,7 +52,6 @@ public partial class SettingsView : UserControl
         {
             case "Giao diện": Appearance(); break;
             case "Phát": Playback(); break;
-            case "Âm thanh": Audio(); break;
             case "Nền ambient": Ambient(); break;
             case "Thư viện": Library(); break;
             case "Phím tắt": Shortcuts(); break;
@@ -66,140 +65,23 @@ public partial class SettingsView : UserControl
     // ================= Appearance / Theme Engine =================
     private void Appearance()
     {
-        Caption("Đổi màu áp dụng ngay, không cần khởi động lại. Màu chữ được tự điều chỉnh để luôn đủ tương phản.");
-        Heading("Chủ đề có sẵn");
+        Caption("Đổi chủ đề áp dụng ngay, không cần khởi động lại.");
+        Heading("Chủ đề");
         var wrap = new WrapPanel();
-        var all = ThemeEngine.Presets.Concat(P.SavedThemes).ToList();
-        if (P.CustomTheme is not null) all.Add(P.CustomTheme with { Name = ThemeEngine.CustomName });
-        foreach (var theme in all) wrap.Children.Add(Swatch(theme));
+        foreach (var theme in ThemeEngine.Presets) wrap.Children.Add(Swatch(theme));
         Body.Children.Add(wrap);
 
-        var spec = P.Theme;
-        Heading("Màu tùy chỉnh (RGB / HEX / HSV)");
-        Caption("Chọn thành phần màu rồi kéo thanh trượt hoặc nhập mã HEX. Mọi thay đổi tạo chủ đề “RGB tùy chỉnh”.");
-        var targets = new (string Label, Func<ThemeSpec, string> Get, Func<ThemeSpec, string, ThemeSpec> Set)[]
-        {
-            ("Màu nhấn", t => t.Accent, (t, v) => t with { Accent = v }),
-            ("Màu nhấn phụ (chuyển sắc)", t => t.Accent2, (t, v) => t with { Accent2 = v }),
-            ("Nền chính", t => t.Background, (t, v) => t with { Background = v }),
-            ("Nền phụ (thẻ, bảng)", t => t.Surface, (t, v) => t with { Surface = v }),
-            ("Chữ", t => t.Text, (t, v) => t with { Text = v }),
-            ("Viền", t => t.Border, (t, v) => t with { Border = v }),
-            ("Nổi bật / tiêu điểm", t => t.Highlight, (t, v) => t with { Highlight = v }),
-            ("Màu phát sáng neon", t => t.Glow, (t, v) => t with { Glow = v }),
-        };
-        var picker = new ComboBox { ItemsSource = targets.Select(t => t.Label).ToArray(), SelectedIndex = 0, Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
-        Body.Children.Add(picker);
-        var preview = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 18, 0) };
-        preview.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
-        var hex = new TextBox { Width = 120, MaxLength = 7 };
-        Help.SetText(hex, "Mã HEX|Nhập dạng #RRGGBB, ví dụ #5AA9FF.");
-        var sliders = new Dictionary<string, Slider>();
-        var panel = new StackPanel { Width = 380 };
-        var updating = false;
-        foreach (var (key, max) in new[] { ("Hue", 359d), ("Saturation", 100d), ("Value", 100d), ("R", 255d), ("G", 255d), ("B", 255d) })
-        {
-            var label = key switch { "Hue" => "Sắc độ (H)", "Saturation" => "Độ bão hòa (S)", "Value" => "Độ sáng (V)", _ => key };
-            var slider = new Slider { Minimum = 0, Maximum = max, Width = 250, SmallChange = 1, LargeChange = 10, IsSnapToTickEnabled = true, TickFrequency = 1 };
-            System.Windows.Automation.AutomationProperties.SetName(slider, label);
-            var value = new TextBlock { Width = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            value.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Value") { Source = slider, StringFormat = "0" });
-            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1) };
-            var name = new TextBlock { Text = label, Width = 110, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(name, Dock.Left); DockPanel.SetDock(value, Dock.Right);
-            row.Children.Add(name); row.Children.Add(value); row.Children.Add(slider);
-            panel.Children.Add(row);
-            sliders[key] = slider;
-        }
-        var editor = new StackPanel { Orientation = Orientation.Horizontal };
-        var left = new StackPanel();
-        left.Children.Add(preview);
-        left.Children.Add(new TextBlock { Text = "HEX", Margin = new Thickness(0, 10, 0, 2) });
-        left.Children.Add(hex);
-        editor.Children.Add(left);
-        editor.Children.Add(panel);
-        Body.Children.Add(Card(editor));
-
-        void Load()
-        {
-            updating = true;
-            var color = ThemeEngine.Parse(targets[picker.SelectedIndex].Get(P.Theme), Colors.Gray);
-            var (h, s, v) = ThemeEngine.ToHsv(color);
-            sliders["Hue"].Value = Math.Round(h); sliders["Saturation"].Value = Math.Round(s * 100); sliders["Value"].Value = Math.Round(v * 100);
-            sliders["R"].Value = color.R; sliders["G"].Value = color.G; sliders["B"].Value = color.B;
-            hex.Text = ThemeEngine.Hex(color);
-            preview.Background = new SolidColorBrush(color);
-            updating = false;
-        }
-        void Commit(Color color)
-        {
-            var current = P.Theme;
-            var updated = targets[picker.SelectedIndex].Set(current, ThemeEngine.Hex(color)) with { Name = ThemeEngine.CustomName };
-            P.CustomTheme = updated;
-            P.ThemeName = ThemeEngine.CustomName;
-            host!.ApplyTheme();
-            preview.Background = new SolidColorBrush(color);
-        }
-        picker.SelectionChanged += (_, _) => Load();
-        foreach (var key in new[] { "Hue", "Saturation", "Value" })
-            sliders[key].ValueChanged += (_, _) =>
-            {
-                if (updating) return;
-                var c = ThemeEngine.FromHsv(sliders["Hue"].Value, sliders["Saturation"].Value / 100, sliders["Value"].Value / 100);
-                updating = true; sliders["R"].Value = c.R; sliders["G"].Value = c.G; sliders["B"].Value = c.B; hex.Text = ThemeEngine.Hex(c); updating = false;
-                Commit(c);
-            };
-        foreach (var key in new[] { "R", "G", "B" })
-            sliders[key].ValueChanged += (_, _) =>
-            {
-                if (updating) return;
-                var c = Color.FromRgb((byte)sliders["R"].Value, (byte)sliders["G"].Value, (byte)sliders["B"].Value);
-                var (h, s, v) = ThemeEngine.ToHsv(c);
-                updating = true; sliders["Hue"].Value = Math.Round(h); sliders["Saturation"].Value = Math.Round(s * 100); sliders["Value"].Value = Math.Round(v * 100); hex.Text = ThemeEngine.Hex(c); updating = false;
-                Commit(c);
-            };
-        hex.LostFocus += (_, _) => { if (!updating && ThemeEngine.IsHex(hex.Text.Trim())) { Commit(ThemeEngine.Parse(hex.Text.Trim(), Colors.Gray)); Load(); } };
-        hex.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter && ThemeEngine.IsHex(hex.Text.Trim())) { Commit(ThemeEngine.Parse(hex.Text.Trim(), Colors.Gray)); Load(); } };
-        Load();
-        Body.Children.Add(new TextBlock { Text = "Hãy bấm Lưu chủ đề để giữ lại bộ màu tùy chỉnh dưới một tên riêng.", Style = (Style)FindResource("Caption"), Margin = new Thickness(0, 6, 0, 0) });
-
-        Heading("Chuyển sắc");
-        SliderRow("Hướng chuyển sắc", "Góc của dải màu nền và nút chính (độ).", 0, 360, spec.GradientAngle, "0", v => Edit(t => t with { GradientAngle = v }));
-        SliderRow("Cường độ chuyển sắc", "Mức pha trộn hai màu nhấn vào nền.", 0, 100, spec.GradientIntensity * 100, "0'%'", v => Edit(t => t with { GradientIntensity = v / 100 }));
-
-        Heading("Hiệu ứng neon");
-        SwitchRow("Bật neon", "Viền và nút chính phát sáng nhẹ theo màu neon.", spec.Neon, v => Edit(t => t with { Neon = v }));
-        SliderRow("Độ phát sáng", "Độ mạnh của quầng sáng neon.", 0, 100, spec.NeonStrength * 100, "0'%'", v => Edit(t => t with { NeonStrength = v / 100 }));
-        SwitchRow("Phát sáng khi rê chuột", "Nút sáng lên khi trỏ chuột vào.", spec.HoverGlow, v => Edit(t => t with { HoverGlow = v }));
-        SwitchRow("Phát sáng viền", "Thanh chọn trang và viền đang chọn phát sáng.", spec.BorderGlow, v => Edit(t => t with { BorderGlow = v }));
-
-        Heading("Hoạt ảnh RGB");
-        var motion = !P.ReduceMotion && !P.Video.LowPower;
-        Caption(motion ? "Màu nhấn đổi chậm và mượt theo vòng màu. Không nhấp nháy." : "Đang tắt vì bật Giảm chuyển động hoặc Tiết kiệm pin (xem mục Hiệu năng).");
-        SwitchRow("Chuyển màu RGB chậm", "Tự đổi màu nhấn theo thời gian.", spec.RgbCycle, v => Edit(t => t with { RgbCycle = v }), motion);
-        SliderRow("Tốc độ", "Càng cao đổi màu càng nhanh (vẫn chậm).", 5, 100, spec.RgbSpeed * 100, "0'%'", v => Edit(t => t with { RgbSpeed = v / 100 }), motion);
-        SliderRow("Cường độ", "Độ đậm của màu khi chuyển.", 0, 100, spec.RgbIntensity * 100, "0'%'", v => Edit(t => t with { RgbIntensity = v / 100 }), motion);
-
-        Heading("Lưu và khôi phục");
+        Heading("Khôi phục");
         var actions = new WrapPanel();
-        actions.Children.Add(Button("Lưu chủ đề…", "", false, SaveThemeAs, "Lưu chủ đề|Lưu bộ màu hiện tại với tên riêng để dùng lại."));
         actions.Children.Add(Button("Khôi phục giao diện mặc định", "", true, () =>
         {
-            if (MessageBox.Show(Window.GetWindow(this)!, "Khôi phục màu, neon, chuyển sắc và ambient về mặc định? Lịch sử xem không bị ảnh hưởng.",
+            if (MessageBox.Show(Window.GetWindow(this)!, "Khôi phục chủ đề và ambient về mặc định? Lịch sử xem không bị ảnh hưởng.",
                 "Khôi phục", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             P.ThemeName = ThemeEngine.Presets[0].Name;
-            P.CustomTheme = null;
             P.Ambient = AmbientSettings.Balanced;
-            P.TooltipDelay = 450;
             Save(); host!.ApplyTheme(); host.RefreshAmbient(); Render();
         }, "Khôi phục giao diện|Đưa giao diện về mặc định. Không xóa lịch sử xem.", danger: true));
         Body.Children.Add(actions);
-
-        Heading("Chú thích (tooltip)");
-        SliderRow("Độ trễ hiện chú thích", "Thời gian rê chuột trước khi hiện giải thích nút (mili giây).", 0, 2000, P.TooltipDelay, "0' ms'", v =>
-        {
-            P.TooltipDelay = (int)v; host!.ApplyTheme(); Save();
-        });
     }
 
     private FrameworkElement Swatch(ThemeSpec theme)
@@ -218,38 +100,10 @@ public partial class SettingsView : UserControl
         {
             if (P.ThemeName == theme.Name) return;
             P.ThemeName = theme.Name;
-            if (theme.Name == ThemeEngine.CustomName) P.CustomTheme = theme;
             Save(); host!.ApplyTheme();
             Dispatcher.BeginInvoke(Render);
         };
         return button;
-    }
-
-    private void Edit(Func<ThemeSpec, ThemeSpec> change)
-    {
-        var updated = change(P.Theme) with { Name = ThemeEngine.CustomName };
-        P.CustomTheme = updated;
-        P.ThemeName = ThemeEngine.CustomName;
-        host!.ApplyTheme();
-        Save();
-    }
-
-    private void SaveThemeAs()
-    {
-        var name = new TextBox { Text = "Chủ đề của tôi", MaxLength = 40, Margin = new Thickness(0, 6, 0, 12) };
-        var ok = new Button { Content = "Lưu", IsDefault = true, Style = (Style)FindResource("AccentButton"), HorizontalAlignment = HorizontalAlignment.Left };
-        var panel = new StackPanel { Margin = new Thickness(18), Children = { new TextBlock { Text = "Tên chủ đề" }, name, ok } };
-        var dialog = new Window { Title = "Lưu chủ đề", Owner = Window.GetWindow(this), Width = 360, SizeToContent = SizeToContent.Height, Content = panel, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize };
-        dialog.SetResourceReference(BackgroundProperty, "WindowBrush");
-        dialog.SetResourceReference(ForegroundProperty, "TextBrush");
-        ok.Click += (_, _) => dialog.DialogResult = true;
-        if (dialog.ShowDialog() != true) return;
-        var title = name.Text.Trim();
-        if (title.Length == 0 || ThemeEngine.Presets.Any(t => t.Name == title) || title == ThemeEngine.CustomName) { MessageBox.Show("Tên trùng chủ đề có sẵn hoặc để trống."); return; }
-        var theme = P.Theme with { Name = title };
-        P.SavedThemes = P.SavedThemes.Where(t => t.Name != title).Append(theme).ToList();
-        P.ThemeName = title;
-        Save(); host!.ApplyTheme(); Render();
     }
 
     // ================= Playback =================
@@ -274,33 +128,10 @@ public partial class SettingsView : UserControl
 
         Heading("Cửa sổ");
         SwitchRow("Luôn trên cùng", "Giữ cửa sổ MK Player phía trên các ứng dụng khác. Áp dụng cho cả cửa sổ nhỏ (Ctrl+T).", P.MiniTopmost, v => { P.MiniTopmost = v; Save(); host!.ApplyTopmost(); });
-        SwitchRow("Mở trình phát ở chế độ tập trung", "Ẩn thanh điều hướng, danh sách và tự ẩn điều khiển khi xem (Ctrl+F).", P.FocusMode, v => { P.FocusMode = v; Save(); });
 
         Heading("Giải mã và hình ảnh");
         SwitchRow("Giải mã phần cứng", "Dùng GPU để giải mã, giảm tải CPU. Áp dụng khi mở video tiếp theo.", P.Hardware, v => { P.Hardware = v; Save(); });
         Body.Children.Add(Button("Chất lượng hình ảnh…", "", false, () => host!.OpenVideoQuality(), "Chất lượng hình ảnh|Cấu hình kết xuất, làm nét, giảm dải màu."));
-    }
-
-    // ================= Audio =================
-    private void Audio()
-    {
-        Caption("Chọn chế độ phù hợp nội dung. Áp dụng ngay khi đang phát, được lưu cho lần sau. Mỗi chế độ có bộ giới hạn để tránh vỡ tiếng.");
-        Heading("Chế độ âm thanh");
-        foreach (var mode in AudioPresets.All)
-        {
-            var content = new StackPanel();
-            content.Children.Add(new TextBlock { Text = mode.Name, FontWeight = FontWeights.SemiBold });
-            content.Children.Add(new TextBlock { Text = mode.Description, Style = (Style)FindResource("Caption") });
-            var option = new RadioButton { Content = content, GroupName = "AudioMode", IsChecked = P.AudioPreset == mode.Id, Margin = new Thickness(0, 0, 0, 8) };
-            option.Checked += (_, _) => { P.AudioPreset = mode.Id; Save(); host!.ApplyAudioPreset(); };
-            Body.Children.Add(option);
-        }
-        Heading("Ngôn ngữ âm thanh ưu tiên");
-        var language = new TextBox { Text = P.Tracks.Audio, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
-        Help.SetText(language, "Ngôn ngữ ưu tiên|Mã ngôn ngữ cách nhau bởi dấu phẩy, ví dụ: vi,ja,en.");
-        language.LostFocus += (_, _) => { P.Tracks = P.Tracks with { Audio = language.Text.Trim() }; Save(); };
-        Body.Children.Add(language);
-        Caption("Ví dụ: vi,ja,en. Áp dụng khi mở video tiếp theo.");
     }
 
     // ================= Ambient =================
@@ -352,8 +183,8 @@ public partial class SettingsView : UserControl
         {
             ("Space", "Phát / tạm dừng"), ("← →", "Tua 5 giây"), ("Shift + ← →", "Tua 10 giây"), ("Alt + ← →", "Tua 30 giây"),
             ("Ctrl + Alt + ← →", "Tua 1 phút"), ("Ctrl + Shift + Alt + ← →", "Tua 10 phút"), ("↑ ↓", "Âm lượng"), ("M", "Tắt tiếng"),
-            ("N / P", "Tập tiếp / trước"), ("F11 / F / nhấp đúp", "Toàn màn hình"), ("Esc", "Thoát toàn màn hình, cửa sổ nhỏ, tập trung"),
-            ("Ctrl + T", "Luôn trên cùng"), ("Ctrl + F", "Chế độ tập trung"), ("Ctrl + I", "Cửa sổ nhỏ"), ("Ctrl + L", "Danh sách tập"),
+            ("N / P", "Tập tiếp / trước"), ("F11 / F / nhấp đúp", "Toàn màn hình"), ("Esc", "Thoát toàn màn hình, cửa sổ nhỏ"),
+            ("Ctrl + T", "Luôn trên cùng"), ("Ctrl + I", "Cửa sổ nhỏ"), ("Ctrl + L", "Danh sách tập"),
             ("Ctrl + O", "Mở video"), ("Ctrl + Shift + O", "Mở thư mục"), ("Ctrl + S", "Chụp khung hình"), ("Ctrl + 1 / 2 / 3 / ,", "Chuyển trang"), ("F1", "Trợ giúp")
         };
         var grid = new Grid();
@@ -374,15 +205,10 @@ public partial class SettingsView : UserControl
     // ================= Performance =================
     private void Performance()
     {
-        SwitchRow("Tiết kiệm pin", "Giảm chất lượng kết xuất, tắt hoạt ảnh RGB, ambient cập nhật chậm hơn. Áp dụng khi mở video tiếp theo.", P.Video.LowPower,
+        SwitchRow("Tiết kiệm pin", "Giảm chất lượng kết xuất, ambient cập nhật chậm hơn. Áp dụng khi mở video tiếp theo.", P.Video.LowPower,
             v => { P.Video = P.Video with { Preset = v ? QualityPreset.PowerSaving : QualityPreset.Balanced }; Save(); host!.ApplyPlaybackSettings(); host.ApplyTheme(); host.RefreshAmbient(); });
-        SwitchRow("Giảm chuyển động", "Tắt hoạt ảnh chuyển trang, chuyển màu RGB và hiệu ứng mờ dần.", P.ReduceMotion,
+        SwitchRow("Giảm chuyển động", "Tắt hoạt ảnh chuyển trang và hiệu ứng mờ dần.", P.ReduceMotion,
             v => { P.ReduceMotion = v; Save(); host!.ApplyPlaybackSettings(); host.ApplyTheme(); });
-        Heading("Ảnh xem trước trên thanh thời gian");
-        SliderRow("Bộ nhớ đệm ảnh xem trước", "Dung lượng RAM tối đa cho ảnh xem trước (MiB). 0 để tắt.", 0, 64, P.ThumbnailCacheMiB, "0' MiB'", v => { P.ThumbnailCacheMiB = (int)v; Save(); host!.ApplyPlaybackSettings(); });
-        Body.Children.Add(Button("Xóa bộ nhớ đệm", "", false, () => { host!.ClearThumbnails(); MessageBox.Show(Window.GetWindow(this)!, "Đã xóa bộ nhớ đệm ảnh xem trước."); }, "Xóa bộ nhớ đệm|Giải phóng RAM của ảnh xem trước."));
-        Heading("Chẩn đoán");
-        SwitchRow("Ghi nhật ký chẩn đoán cục bộ", "Lưu lỗi vào diagnostics.jsonl trong thư mục dữ liệu. Không gửi đi đâu.", P.Diagnostics, v => { P.Diagnostics = v; Save(); });
     }
 
     // ================= About =================

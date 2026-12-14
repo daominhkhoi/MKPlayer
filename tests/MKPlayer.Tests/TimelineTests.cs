@@ -4,30 +4,6 @@ namespace MKPlayer.Tests;
 
 public sealed class TimelineTests
 {
-    [Theory]
-    [InlineData(360)]
-    [InlineData(620)]
-    [InlineData(1920)]
-    public void MarkersAndPointerMappingUseTheSameTrack(double width)
-    {
-        foreach (var time in new[] { 0d, 600d, 3600d })
-        {
-            var offset = TimelineNavigation.MarkerOffset(time, 3600, width, 12);
-            Assert.Equal(time, SeekState.FromPointer(offset - 6, width - 12, 3600), 8);
-        }
-    }
-
-    [Fact]
-    public void LoopRejectsInvalidOrReversedBoundaries()
-    {
-        Assert.True(TimelineNavigation.ValidLoop(0, 20, 20));
-        Assert.False(TimelineNavigation.ValidLoop(20, 10, 30));
-        Assert.False(TimelineNavigation.ValidLoop(10, 10, 30));
-        Assert.False(TimelineNavigation.ValidLoop(null, 10, 30));
-        Assert.False(TimelineNavigation.ValidLoop(0, 31, 30));
-        Assert.False(TimelineNavigation.ValidLoop(0, double.PositiveInfinity, 30));
-    }
-
     [Fact]
     public void BookmarksSurviveReopenAndDoNotChangeProgress()
     {
@@ -147,26 +123,6 @@ public sealed class TimelineTests
         Assert.Equal(new byte[] { 137, 80, 78, 71 }, bytes[..4]);
         Assert.InRange(engine.Number("time-pos"), double.IsFinite(before) ? before : 0, 10);
         Assert.Equal("no", engine.Read("pause"));
-    }
-
-    [SkippableMediaTheory]
-    [InlineData("Hai chương.mkv")]
-    public void NativeAbLoopReturnsToAWithoutEndingTheFile(string file)
-    {
-        using var engine = new MpvEngine(0, false);
-        engine.Command("loadfile", Fixture(file));
-        Wait(engine, ev => ev.Id == 8);
-        engine.Command("set", "ab-loop-a", "1");
-        engine.Command("set", "ab-loop-b", "2");
-        engine.Command("set", "pause", "no");
-        var crossed = false;
-        Wait(engine, ev =>
-        {
-            Assert.NotEqual(7, ev.Id);
-            var current = engine.ObservedNumber("time-pos");
-            crossed |= current > 1.65;
-            return crossed && current is >= .85 and <= 1.35;
-        });
     }
 
     private static string Fixture(string name) => Path.Combine(Environment.GetEnvironmentVariable("MK_TEST_MEDIA")!, name);

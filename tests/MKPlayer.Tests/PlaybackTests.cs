@@ -7,7 +7,7 @@ public sealed class PlaybackTests
 {
     [SkippableMediaTheory]
     [InlineData("Phụ đề nhúng.mkv")]
-    public void SubtitlesStayDisabledAndAudioPresetsApplyRealFilters(string name)
+    public void SubtitlesStayDisabledAndPreferredAudioIsChosen(string name)
     {
         var folder = Environment.GetEnvironmentVariable("MK_TEST_MEDIA")!;
         using var engine = new MpvEngine(0, false);
@@ -18,22 +18,6 @@ public sealed class PlaybackTests
         Assert.Equal("no", engine.Read("sid"));
         Assert.Equal("ja", engine.Read("alang"));
         Assert.Equal("2", engine.Read("aid"));
-        engine.Command("set", "pause", "no");
-        WaitFor(engine, 5);
-        foreach (var mode in AudioPresets.All)
-        {
-            AudioPresets.Apply(engine, mode.Id);
-            var reply = WaitFor(engine, 5);
-            Assert.True(reply.Error >= 0, $"{mode.Id}: {reply.Error}");
-            var af = engine.Read("af") ?? "";
-            if (mode.Id == AudioPresets.Default) Assert.Equal("", af);
-            else Assert.Contains("lavfi", af);
-        }
-        // Back to Default must leave no stale filters behind.
-        AudioPresets.Apply(engine, AudioPresets.Default);
-        WaitFor(engine, 5);
-        Assert.Equal("", engine.Read("af") ?? "");
-        Assert.Equal("no", engine.Read("sid"));
     }
 
 

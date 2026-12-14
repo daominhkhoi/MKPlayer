@@ -6,7 +6,7 @@ internal enum QualityPreset { Balanced, PowerSaving, HighQuality, Custom }
 
 internal sealed record VideoQuality(QualityPreset Preset = QualityPreset.Balanced, string Aspect = "-1",
     bool Deband = false, int Sharpen = 0, bool Dither = true, bool Interpolate = false,
-    bool QualityScaling = false, int DiagnosticsSeconds = 2)
+    bool QualityScaling = false)
 {
     public bool LowPower => Preset == QualityPreset.PowerSaving;
 

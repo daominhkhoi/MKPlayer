@@ -48,8 +48,6 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <ToggleButton x:Name="PinButton" Style="{StaticResource IconToggle}" Content="&#xE718;" Checked="PinToggled" Unchecked="PinToggled"
                                           local:Help.Text="Luôn trên cùng|Giữ cửa sổ MK Player phía trên các ứng dụng khác.|Ctrl+T"/>
-                            <ToggleButton x:Name="FocusButton" Style="{StaticResource IconToggle}" Content="&#xE890;" Checked="FocusToggled" Unchecked="FocusToggled"
-                                          local:Help.Text="Chế độ tập trung|Ẩn các thành phần không cần thiết để tập trung vào video.|Ctrl+F"/>
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center" Margin="8,0">
                             <TextBlock x:Name="MediaTitle" Text="Chưa mở video" FontSize="16" FontWeight="SemiBold"/>
@@ -62,8 +60,6 @@
                 <!-- Bottom control bar -->
                 <Border x:Name="Controls" DockPanel.Dock="Bottom" Background="{DynamicResource BarBrush}" Padding="16,6,16,10" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0">
                     <StackPanel>
-                        <TextBlock x:Name="VideoStats" Visibility="Collapsed" TextWrapping="Wrap" Margin="4" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-                        <Canvas x:Name="TimelineMarkers" Height="10" Visibility="Collapsed" ClipToBounds="True" Margin="66,0"/>
                         <!-- Row 1: timeline -->
                         <DockPanel>
                             <TextBlock x:Name="Clock" AutomationProperties.AutomationId="PlaybackClock" DockPanel.Dock="Left" Width="66" Text="–:–:–" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center"/>
@@ -116,13 +112,13 @@
                                 <Button x:Name="SpeedButton" Style="{StaticResource ChipButton}" Content="1.0×" Click="Speed"
                                         local:Help.Text="Tốc độ phát|Chọn tốc độ từ 0,25× đến 2×."/>
                                 <Button x:Name="AudioButton" Style="{StaticResource IconButton}" Content="&#xE8D6;" Click="AudioMenu"
-                                        local:Help.Text="Chế độ âm thanh|Mặc định, Hành động, Âm nhạc, Lời thoại, Ban đêm và luồng âm thanh."/>
+                                        local:Help.Text="Luồng âm thanh|Chọn luồng âm thanh (ngôn ngữ, lồng tiếng) của video."/>
                                 <ToggleButton x:Name="PlaylistButton" Style="{StaticResource IconToggle}" Content="&#xE8FD;" Checked="ListToggled" Unchecked="ListToggled"
                                               local:Help.Text="Danh sách tập|Hiện hoặc ẩn danh sách video cùng thư mục.|Ctrl+L"/>
                                 <Button x:Name="MiniButton" Style="{StaticResource IconButton}" Content="&#xE8A7;" Click="MiniPlayer"
                                         local:Help.Text="Cửa sổ nhỏ|Thu gọn thành trình phát nhỏ, video không bị phát lại.|Ctrl+I"/>
                                 <Button x:Name="PlaybackOptionsButton" Style="{StaticResource IconButton}" Content="&#xE712;" Click="PlaybackOptions"
-                                        local:Help.Text="Tùy chọn khác|Mở đầu/kết, chất lượng hình ảnh, tỷ lệ, lặp, chụp ảnh, chẩn đoán."/>
+                                        local:Help.Text="Tùy chọn khác|Đến thời điểm, lặp video, mở đầu/kết, chất lượng hình ảnh, chụp ảnh."/>
                                 <Button x:Name="FullscreenButton" Style="{StaticResource IconButton}" Content="&#xE740;" Click="Fullscreen"
                                         local:Help.Text="Toàn màn hình|Phóng to video toàn màn hình. Esc để thoát.|F11 · nhấp đúp"/>
                             </StackPanel>

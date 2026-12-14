@@ -17,7 +17,6 @@ public partial class MainWindow
 {
     private CancellationTokenSource? ambientLoop;
     private double videoAspect = double.NaN;
-    private double lastAmbientMs = double.NaN;
     private int ambientSamples;
     private bool layoutHooked;
     private const int AmbientWidth = 48, AmbientHeight = 27;
@@ -65,8 +64,7 @@ public partial class MainWindow
         if (Ambient is null) return;
         var a = preferences.Ambient;
         Ambient.Visibility = AmbientActive && AmbientFront.Source is not null ? Visibility.Visible : Visibility.Collapsed;
-        // Focus Mode dims the surroundings; the video itself is never altered.
-        Ambient.Opacity = Math.Clamp(a.Strength, 0, 1) * (focusMode ? .55 : 1);
+        Ambient.Opacity = Math.Clamp(a.Strength, 0, 1);
         var radius = Math.Clamp(a.Blur, 0, 120);
         foreach (var image in new[] { AmbientFront, AmbientBack })
         {
@@ -74,7 +72,7 @@ public partial class MainWindow
             else if (image.Effect is BlurEffect blur) blur.Radius = radius;
             else image.Effect = new BlurEffect { Radius = radius, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
         }
-        AmbientVignette.Opacity = focusMode ? 1 : .8;
+        AmbientVignette.Opacity = .8;
         LayoutVideo();
     }
 
@@ -91,9 +89,7 @@ public partial class MainWindow
                 if (!ready || engine is not { } player || !PlayerPage.IsVisible || WindowState == WindowState.Minimized) continue;
                 if (!a.Dynamic && ambientSamples >= 3) continue;               // Static mode: a few early frames, then frozen.
                 if (paused && ambientSamples >= 2 && !seek.Busy) continue;     // Paused: frame does not change.
-                var watch = Stopwatch.StartNew();
                 var frame = await Task.Run(() => player.SampleFrame(AmbientWidth, AmbientHeight), token);
-                lastAmbientMs = watch.Elapsed.TotalMilliseconds;
                 if (token.IsCancellationRequested || frame is null || engine != player) continue;
                 ambientSamples++;
                 ShowAmbientFrame(ToBitmap(frame, a.Saturation), a.SmoothnessMs);

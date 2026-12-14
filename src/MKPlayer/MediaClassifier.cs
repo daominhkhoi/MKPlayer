@@ -12,7 +12,7 @@ internal sealed record ClassifiedFile(string Path, double Duration, MediaFiles.E
 internal sealed record MediaGroup(MediaKind Kind, string Title, IReadOnlyList<ClassifiedFile> Files, double Confidence, int Seasons)
 {
     public string KindLabel => MediaClassifier.Label(Kind);
-    public string ConfidenceLabel => Confidence >= .8 ? "Tin cậy cao" : Confidence >= .55 ? "Tin cậy vừa" : "Cần xác nhận";
+    public string ConfidenceLabel => Confidence >= .8 ? "Tin cậy cao" : Confidence >= .55 ? "Tin cậy vừa" : "Tin cậy thấp";
 }
 
 internal sealed record FolderClassification(string Folder, MediaKind Kind, double Confidence, IReadOnlyList<MediaGroup> Groups, bool Manual);

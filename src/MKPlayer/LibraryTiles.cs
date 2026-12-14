@@ -48,7 +48,7 @@ internal static class LibraryTiles
             var missing = items.Count(c => !c.Media.Available);
             tiles.Add(new(TileKind.Series, title,
                 $"{seasons} mùa · {items.Count} tập · đã xem {watched}/{items.Count}{(missing > 0 ? $" · thiếu {missing}" : "")}",
-                value.Confidence < .55 && !value.Manual ? "Phim bộ · cần xác nhận" : "Phim bộ",
+                "Phim bộ",
                 progress, sample, items, value.Folder, value.Confidence, value.Manual));
         }
         foreach (var root in preferences.Folders)
@@ -69,7 +69,7 @@ internal static class LibraryTiles
         var parts = new[] { card.Duration > 0 ? SeekState.Format(card.Duration) : null, status,
             card.Media.Width > 0 ? $"{card.Media.Height}p" : null }.OfType<string>();
         return new(TileKind.Movie, card.Title, string.Join(" · ", parts),
-            confidence < .55 && !manual ? "Phim lẻ · cần xác nhận" : "Phim lẻ", card.Finished ? 1 : card.Fraction, card, [card], folder, confidence, manual);
+            "Phim lẻ", card.Finished ? 1 : card.Fraction, card, [card], folder, confidence, manual);
     }
 
     private static void Merge(Dictionary<string, (List<LibraryCard> Items, string? Folder, double Confidence, bool Manual)> series,
@@ -109,7 +109,6 @@ internal static class LibraryTiles
                 3 => tile.Kind == TileKind.Folder,
                 4 => tile.Kind != TileKind.Folder && tile.Items.Any(c => c.InProgress),
                 5 => tile.Kind != TileKind.Folder && tile.Items.Count > 0 && tile.Items.All(c => c.Finished),
-                6 => tile.NeedsReview,
                 _ => tile.Kind != TileKind.Folder
             };
         });

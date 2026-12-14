@@ -3,8 +3,6 @@ using System.IO;
 
 namespace MKPlayer;
 
-internal sealed record LibraryRow(LibraryCard[] Items, bool Poster);
-
 internal sealed record LibraryCard(CatalogMedia Media, string Title, string? Series, int? Season, int? Episode,
     string Confidence, Progress? Progress, long WatchedAt, int? Order, double Threshold, bool Duplicate)
 {
@@ -70,9 +68,8 @@ internal sealed record LibraryTile(TileKind Kind, string Title, string Subtitle,
     public bool HasProgress => Progress > 0;
     public double ProgressWidth => Math.Round(Math.Clamp(Progress, 0, 1) * 200);
     public string Glyph => Kind switch { TileKind.Series => "", TileKind.Folder => "", _ => "" };
-    public string ConfidenceText => Manual ? "Đã xác nhận" : Confidence >= .8 ? "Tin cậy cao" : Confidence >= .55 ? "Tin cậy vừa" : "Cần xác nhận";
-    public bool NeedsReview => !Manual && Kind != TileKind.Folder && Confidence < .55;
+    public string ConfidenceText => Manual ? "Đã xác nhận" : Confidence >= .8 ? "Tin cậy cao" : Confidence >= .55 ? "Tin cậy vừa" : "Tin cậy thấp";
     public override string ToString() => Title;
 }
 
-internal sealed record TileRow(LibraryTile[] Items, bool Poster, int Columns);
+internal sealed record TileRow(LibraryTile[] Items, int Columns);

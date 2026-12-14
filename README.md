@@ -12,10 +12,10 @@ MK Player trước đây có tên **NEXUS Player**. Ở lần mở đầu tiên,
   - Phát MKV, MP4, MOV, AVI, WebM, M4V, MPEG/MPG qua libmpv.
   - Lưu và tiếp tục tiến độ, tự phát tập tiếp.
   - Tua nhanh 5 giây / 10 giây / 30 giây / 1 phút / 10 phút.
-  - Luôn trên cùng, chế độ tập trung, cửa sổ nhỏ, toàn màn hình.
+  - Luôn trên cùng, cửa sổ nhỏ, toàn màn hình.
   - Nền ambient lấy màu từ chính video.
-  - Chế độ âm thanh: Mặc định, Hành động, Âm nhạc, Lời thoại, Ban đêm.
-- **Cài đặt:** 10 chủ đề có sẵn cùng RGB/HEX/HSV tùy chỉnh, chuyển sắc, neon, hoạt ảnh RGB.
+  - Chọn luồng âm thanh, bỏ qua mở đầu / phần kết.
+- **Cài đặt:** 10 chủ đề có sẵn, nền ambient, tự cập nhật.
 
 ## Phím tắt
 
@@ -25,7 +25,7 @@ MK Player trước đây có tên **NEXUS Player**. Ở lần mở đầu tiên,
 | ← → · Shift · Alt · Ctrl+Alt · Ctrl+Shift+Alt | Tua 5 giây · 10 giây · 30 giây · 1 phút · 10 phút |
 | N / P | Tập tiếp / tập trước |
 | F11, F, nhấp đúp | Toàn màn hình (Esc để thoát) |
-| Ctrl+T · Ctrl+F · Ctrl+I · Ctrl+L | Luôn trên cùng · Tập trung · Cửa sổ nhỏ · Danh sách tập |
+| Ctrl+T · Ctrl+I · Ctrl+L | Luôn trên cùng · Cửa sổ nhỏ · Danh sách tập |
 | Ctrl+O · Ctrl+Shift+O · Ctrl+S | Mở video · Chọn thư mục · Chụp khung hình |
 | Ctrl+1/2/3/, · F1 | Chuyển trang · Trợ giúp |
 

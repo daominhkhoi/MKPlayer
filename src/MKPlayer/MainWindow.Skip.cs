@@ -38,7 +38,7 @@ public partial class MainWindow
 
     private void UpdateSkip()
     {
-        activeSkip = Timeline.IsEnabled && !seek.Busy && !seek.TimedOut && !dragging && !resumePending && !loopEnabled && !pendingEof
+        activeSkip = Timeline.IsEnabled && !seek.Busy && !seek.TimedOut && !dragging && !resumePending && !pendingEof
             ? skipController.Active(IntroOutroService.Resolve(episodeSkip, seasonSkip, seriesSkip, duration), position, duration)
             : null;
         if (activeSkip is { } segment && preferences.SkipMode == SkipMode.Automatic && !paused)
@@ -54,11 +54,11 @@ public partial class MainWindow
 
     private void SkipSegment(object sender, RoutedEventArgs e)
     {
-        if (activeSkip is not { } segment || seek.Busy || loopEnabled || !Timeline.IsEnabled) return;
+        if (activeSkip is not { } segment || seek.Busy || !Timeline.IsEnabled) return;
         skipController.Attempt(segment.End);
         activeSkip = null;
         SkipButton.Visibility = Visibility.Collapsed;
-        Queue(segment.End, exact: true);
+        Queue(segment.End);
     }
 
     private IEnumerable<object> SkipMenuItems()

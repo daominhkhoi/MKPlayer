@@ -7,7 +7,6 @@ namespace MKPlayer;
 
 public partial class MainWindow
 {
-    private bool focusMode;
     internal static readonly int[] SeekSteps = [5, 10, 30, 60, 600];
     internal static string SeekLabel(int seconds) => seconds < 60 ? $"{seconds} giây" : $"{seconds / 60} phút";
 
@@ -88,32 +87,18 @@ public partial class MainWindow
     {
         if (!syncingToggles && PinButton.IsChecked != preferences.MiniTopmost) TogglePin(sender, e);
     }
-    private void FocusToggled(object sender, RoutedEventArgs e)
-    {
-        if (!syncingToggles && FocusButton.IsChecked != focusMode) ToggleFocus();
-    }
     private void ListToggled(object sender, RoutedEventArgs e)
     {
         if (!syncingToggles && PlaylistButton.IsChecked != (Sidebar.Visibility == Visibility.Visible)) ToggleList(sender, e);
     }
 
-    // ---------- Focus Mode ----------
-
-    private void ToggleFocus()
+    // Player chrome for the current window mode (normal, fullscreen, mini).
+    private void ApplyChrome()
     {
-        // Session toggle only; "start in Focus Mode" is a separate preference in Settings.
-        focusMode = !focusMode;
-        ApplyFocus();
-        Status.Text = focusMode ? "Chế độ tập trung · Esc hoặc Ctrl+F để thoát" : "Đã thoát chế độ tập trung";
-    }
-
-    private void ApplyFocus()
-    {
-        // Focus Mode only reshapes the player; other pages always keep navigation.
-        NavRail.Visibility = (focusMode && page == Page.Player) || fullscreen || miniMode ? Visibility.Collapsed : Visibility.Visible;
+        NavRail.Visibility = fullscreen || miniMode ? Visibility.Collapsed : Visibility.Visible;
         Header.Visibility = fullscreen || miniMode ? Visibility.Collapsed : Visibility.Visible;
         foreach (var element in new UIElement[] { SpeedButton, AudioButton, PlaylistButton, MiniButton })
-            element.Visibility = focusMode || miniMode ? Visibility.Collapsed : Visibility.Visible;
+            element.Visibility = miniMode ? Visibility.Collapsed : Visibility.Visible;
         ApplySidebar();
         ApplyAmbientLook();
         Controls.Visibility = Visibility.Visible;
@@ -130,7 +115,6 @@ public partial class MainWindow
         syncingToggles = true;
         PinButton.IsChecked = preferences.MiniTopmost;
         PinButton.Content = preferences.MiniTopmost ? "" : "";
-        FocusButton.IsChecked = focusMode;
         PlaylistButton.IsChecked = Sidebar.Visibility == Visibility.Visible;
         FullscreenButton.Content = fullscreen ? "" : "";
         MiniButton.Content = miniMode ? "" : "";

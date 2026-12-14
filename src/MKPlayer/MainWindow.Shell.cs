@@ -14,7 +14,6 @@ public partial class MainWindow
 
     private void InitializeShell()
     {
-        focusMode = preferences.FocusMode;
         sidebarOpen = preferences.SidebarOpen;
         HomePage.Thumbnails = thumbnailCache;
         HomePage.UpdateRequested += () => _ = InstallUpdate();
@@ -24,13 +23,13 @@ public partial class MainWindow
         HomePage.PlayRequested += async (path, resume) => await OpenPath(path, resume);
         HomePage.AddFolderRequested += () => { ShowPage(Page.Library); LibraryPage.AddFolder(); };
         HomePage.OpenFolderInLibrary += folder => { ShowPage(Page.Library); LibraryPage.SelectFolder(folder); };
-        if (database is not null) LibraryPage.Attach(database, preferences, thumbnailCache, SwitchWatchProfile);
+        if (database is not null) LibraryPage.Attach(database, preferences, thumbnailCache);
         LibraryPage.PlayRequested += async path => { ReloadWatchHistory(); await OpenPath(path); };
         LibraryPage.LibraryChanged += ReloadWatchHistory;
         SettingsPage.Attach(this);
         Surface.SizeChanged += (_, _) => LayoutVideo();
         ShowPage(Page.Home);
-        ApplyFocus();
+        ApplyChrome();
         if (AppPaths.MigrationNotice is { } notice) Status.Text = notice;
     }
 
@@ -53,7 +52,7 @@ public partial class MainWindow
         if (target == Page.Library) LibraryPage.OnShown();
         if (target == Page.Settings) SettingsPage.OnShown(settingsCategory);
         if (target == Page.Player) LayoutVideo();
-        NavRail.Visibility = (focusMode && target == Page.Player) || fullscreen || miniMode ? Visibility.Collapsed : Visibility.Visible;
+        NavRail.Visibility = fullscreen || miniMode ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void NavChanged(object sender, RoutedEventArgs e)
@@ -66,9 +65,7 @@ public partial class MainWindow
 
     internal void ApplyTheme()
     {
-        var motion = !preferences.ReduceMotion && !preferences.Video.LowPower;
-        ThemeEngine.Apply(Application.Current.Resources, preferences.Theme, motion);
-        Application.Current.Resources["TooltipDelay"] = Math.Clamp(preferences.TooltipDelay, 0, 3000);
+        ThemeEngine.Apply(Application.Current.Resources, preferences.Theme);
         // Match the Windows title bar to the theme (dark title bar for dark themes, Windows 10 20H1+).
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
         var dark = preferences.Theme.Light ? 0 : 1;
@@ -84,8 +81,8 @@ public partial class MainWindow
         {
             ("Space", "Phát / tạm dừng"), ("← →", "Tua 5 giây"), ("Shift + ← →", "Tua 10 giây"), ("Alt + ← →", "Tua 30 giây"),
             ("Ctrl + Alt + ← →", "Tua 1 phút"), ("Ctrl + Shift + Alt + ← →", "Tua 10 phút"), ("↑ ↓ / lăn chuột", "Âm lượng"),
-            ("M", "Tắt / bật tiếng"), ("N / P", "Tập tiếp / tập trước"), ("F11, F, nhấp đúp", "Toàn màn hình"), ("Esc", "Thoát toàn màn hình, cửa sổ nhỏ hoặc tập trung"),
-            ("Ctrl + T", "Luôn trên cùng"), ("Ctrl + F", "Chế độ tập trung"), ("Ctrl + I", "Cửa sổ nhỏ"), ("Ctrl + L", "Danh sách tập"),
+            ("M", "Tắt / bật tiếng"), ("N / P", "Tập tiếp / tập trước"), ("F11, F, nhấp đúp", "Toàn màn hình"), ("Esc", "Thoát toàn màn hình hoặc cửa sổ nhỏ"),
+            ("Ctrl + T", "Luôn trên cùng"), ("Ctrl + I", "Cửa sổ nhỏ"), ("Ctrl + L", "Danh sách tập"),
             ("Ctrl + O / Ctrl + Shift + O", "Mở video / chọn thư mục"), ("Ctrl + S", "Chụp ảnh khung hình"), ("Ctrl + 1 / 2 / 3 / ,", "Trang chủ / Thư viện / Trình phát / Cài đặt"),
             ("Alt + ←", "Về thư viện từ trình phát"), ("F1", "Bảng này")
         };
@@ -112,17 +109,9 @@ public partial class MainWindow
     internal void ApplyPlaybackSettings()
     {
         Tag = !preferences.ReduceMotion && !preferences.Video.LowPower && SystemParameters.ClientAreaAnimation;
-        thumbnailCache.SetLimit(Math.Clamp(preferences.ThumbnailCacheMiB, 0, 64) * 1024 * 1024);
         SeekInterval.Content = SeekLabel(preferences.SeekSeconds);
         Refresh();
     }
-    internal void ApplyAudioPreset()
-    {
-        if (engine is null) return;
-        try { AudioPresets.Apply(engine, preferences.AudioPreset); Status.Text = "Chế độ âm thanh: " + AudioPresets.Find(preferences.AudioPreset).Name; }
-        catch (Exception ex) { Error("Không áp dụng được chế độ âm thanh.", ex); }
-    }
-    internal void ClearThumbnails() { CloseThumbnail(); thumbnailCache.Clear(); }
     internal void OpenVideoQuality() => EditVideoQuality();
     internal void LaunchTarget(string target) => Launch(target);
     internal void ShowError(string message, Exception e) => Error(message, e);
