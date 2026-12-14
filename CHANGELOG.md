@@ -45,3 +45,7 @@ Gọn hơn: bỏ các chức năng ít dùng để giao diện và cài đặt d
 - Âm thanh: bỏ 5 chế độ âm thanh và ô ngôn ngữ ưu tiên; nút âm thanh chỉ còn chọn luồng âm thanh. Bỏ mục Cài đặt › Âm thanh.
 - Bỏ chế độ tập trung (Ctrl+F), nhật ký chẩn đoán và chỉnh bộ nhớ đệm ảnh xem trước.
 - Thư viện: bỏ hồ sơ xem (luôn dùng hồ sơ mặc định; tiến độ của hồ sơ khác vẫn nằm trong cơ sở dữ liệu), chọn poster cục bộ, bộ lọc "Cần xác nhận" và dạng danh sách (luôn hiện poster).
+
+## 2.4.1
+
+- Tự động tiếp tục xem từ vị trí đã lưu, không hỏi lại. Bật mặc định cho cả người đang dùng; tắt được trong Cài đặt › Phát.

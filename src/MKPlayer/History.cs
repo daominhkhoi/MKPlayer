@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MKPlayer;
 
@@ -229,7 +230,8 @@ internal sealed class Preferences
     public TrackPreferences Tracks { get; set; } = new();
     public SkipMode SkipMode { get; set; }
     public int SeekSeconds { get; set; } = 5;
-    public bool AutoResume { get; set; }
+    // New key: the old "AutoResume" was stored as false for everyone (old default), so it is ignored once and resume turns on.
+    [JsonPropertyName("ResumeWithoutAsking")] public bool AutoResume { get; set; } = true;
     public bool ReduceMotion { get; set; }
     public bool MiniTopmost { get; set; }
     public string[] Folders { get; set; } = [];

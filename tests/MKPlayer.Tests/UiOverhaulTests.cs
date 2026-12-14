@@ -121,10 +121,12 @@ public sealed class UiOverhaulTests
     public void SettingsFromBeforeTheCleanupStillLoad()
     {
         // 2.3 settings may hold removed features: custom/saved themes, audio modes, focus mode, profiles, list view.
-        var json = """{"ThemeName":"RGB tùy chỉnh","CustomTheme":{"Name":"RGB tùy chỉnh","Background":"#000000","Surface":"#111111","Accent":"#123456","Accent2":"#654321","Text":"#FFFFFF","Border":"#222222","Highlight":"#333333","Glow":"#444444","RgbCycle":true},"SavedThemes":[],"AudioPreset":"Night","FocusMode":true,"WatchProfile":"abc","LibraryGrid":false,"TooltipDelay":900,"Diagnostics":true,"ThumbnailCacheMiB":40,"SeekSeconds":30}""";
+        var json = """{"ThemeName":"RGB tùy chỉnh","CustomTheme":{"Name":"RGB tùy chỉnh","Background":"#000000","Surface":"#111111","Accent":"#123456","Accent2":"#654321","Text":"#FFFFFF","Border":"#222222","Highlight":"#333333","Glow":"#444444","RgbCycle":true},"SavedThemes":[],"AudioPreset":"Night","FocusMode":true,"WatchProfile":"abc","LibraryGrid":false,"TooltipDelay":900,"AutoResume":false,"Diagnostics":true,"ThumbnailCacheMiB":40,"SeekSeconds":30}""";
         var prefs = System.Text.Json.JsonSerializer.Deserialize<Preferences>(json)!;
         Assert.Equal(30, prefs.SeekSeconds);
         Assert.Same(ThemeEngine.Presets[0], prefs.Theme);
+        Assert.True(prefs.AutoResume); // the old false default is not carried over
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<Preferences>(System.Text.Json.JsonSerializer.Serialize(new Preferences { AutoResume = false }))!.AutoResume);
         Assert.Equal(Colors.Red, ThemeEngine.Parse("bad", Colors.Red));
     }
 
