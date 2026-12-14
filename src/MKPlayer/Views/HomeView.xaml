@@ -32,8 +32,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource AccentButton}" Tag="&#xE8E5;" Content="Mở video" Click="OpenVideo"
                                 local:Help.Text="Mở video nhanh|Chọn một tệp MP4, MKV… và phát ngay.|Ctrl+O"/>
-                        <Button Tag="&#xE8B7;" Content="Mở thư mục" Click="OpenFolder" Margin="0"
-                                local:Help.Text="Mở thư mục nhanh|Phát video đầu tiên chưa xem trong một thư mục.|Ctrl+Shift+O"/>
+                        <Button Tag="&#xE8B7;" Content="Chọn thư mục" Click="OpenFolder" Margin="0"
+                                local:Help.Text="Chọn thư mục|Lưu thư mục vào thư viện, quét cả thư mục con rồi chọn video để xem. Video tải về sau sẽ tự hiện.|Ctrl+Shift+O"/>
                     </StackPanel>
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">

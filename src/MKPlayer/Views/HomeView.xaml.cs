@@ -19,7 +19,8 @@ public partial class HomeView : UserControl
 
     public HomeView() => InitializeComponent();
 
-    internal void Show(IReadOnlyCollection<Progress> history, IReadOnlyDictionary<string, EpisodeEdit> edits, ISet<string> missing, Preferences preferences)
+    internal void Show(IReadOnlyCollection<Progress> history, IReadOnlyList<CatalogMedia> catalog, IReadOnlyDictionary<string, EpisodeEdit> edits,
+        ISet<string> missing, Preferences preferences)
     {
         var threshold = preferences.Completion;
         HomeItem Item(Progress p)
@@ -47,12 +48,14 @@ public partial class HomeView : UserControl
         SeriesEmpty.Visibility = series.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var folders = preferences.Folders.Reverse().Take(6).Select(f => new HomeItem(f, Path.GetFileName(Path.TrimEndingDirectorySeparator(f)) is { Length: > 0 } n ? n : f, f, "",
-            Directory.Exists(f) ? (preferences.FolderScans.ContainsKey(f) ? "đã quét" : "chưa quét") : "không truy cập được", 0, false)).ToArray();
+            FolderState(f, catalog, preferences), 0, false)).ToArray();
         FolderList.ItemsSource = folders;
         FoldersEmpty.Visibility = folders.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        // Recently added: unwatched items, newest first (history order is by last activity).
-        var added = available.Where(p => p.Position <= 0 && p.Mark >= 0 && File.Exists(p.Path)).Take(8).Select(Item).ToArray();
+        // Recently added: newest files found in saved folders that have not been started yet.
+        var byPath = history.GroupBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var added = RecentlyAdded(catalog, byPath, preferences.Folders).Where(c => File.Exists(c.Path)).Take(8)
+            .Select(c => Item(byPath.GetValueOrDefault(c.Path) ?? new Progress(c.Path, 0, c.Duration, 0, c.Size, c.Modified, c.Id))).ToArray();
         AddedList.ItemsSource = added;
         AddedSection.Visibility = added.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -60,6 +63,22 @@ public partial class HomeView : UserControl
         Greeting.Text = hour < 11 ? "Chào buổi sáng" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
         Summary.Text = $"{history.Count:N0} video trong lịch sử · {resume.Length} đang xem dở · {preferences.Folders.Length} thư mục đã lưu"
             + (AppPaths.MigrationNotice is { } notice ? "\n" + notice : "");
+    }
+
+    internal static IEnumerable<CatalogMedia> RecentlyAdded(IEnumerable<CatalogMedia> catalog, IReadOnlyDictionary<string, Progress> history, IEnumerable<string> roots)
+    {
+        var saved = roots.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return catalog.Where(c => c.Available && saved.Contains(c.Root) &&
+                !(history.TryGetValue(c.Path, out var p) && (p.Position > 0 || p.Mark != 0 || p.Ended)))
+            .OrderByDescending(c => c.Added);
+    }
+
+    internal static string FolderState(string root, IEnumerable<CatalogMedia> catalog, Preferences preferences)
+    {
+        if (!Directory.Exists(root)) return "không truy cập được";
+        if (!preferences.FolderScans.TryGetValue(root, out var ticks)) return "chưa quét";
+        var count = catalog.Count(c => c.Available && string.Equals(c.Root, root, StringComparison.OrdinalIgnoreCase));
+        return $"{count:N0} video · quét {new DateTime(ticks, DateTimeKind.Utc).ToLocalTime():dd/MM HH:mm}";
     }
 
     private void OpenVideo(object sender, RoutedEventArgs e) => OpenVideoRequested?.Invoke();

@@ -27,7 +27,7 @@ public partial class MainWindow
         if (Sidebar is null) return;
         var visible = !focusMode && !miniMode &&
             (fullscreen ? playlistOpenedInFullscreen :
-                (engine is not null || recentView) && sidebarOpen && (ActualWidth >= 980 || narrowSidebarOverride));
+                (engine is not null || current is not null || recentView) && sidebarOpen && (ActualWidth >= 980 || narrowSidebarOverride));
         var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         // Progressive disclosure: narrow windows move secondary controls into the More menu.
         if (SecondaryGroup is not null)
@@ -156,7 +156,7 @@ public partial class MainWindow
     private void RefreshHome()
     {
         if (HomePage is null || !HomePage.IsVisible) return;
-        HomePage.Show(history.Values.ToArray(), episodeEdits, missingFiles, preferences);
+        HomePage.Show(history.Values.ToArray(), catalog, episodeEdits, missingFiles, preferences);
     }
 
     private Progress? ResumeCandidate() => history.Values.FirstOrDefault(p =>

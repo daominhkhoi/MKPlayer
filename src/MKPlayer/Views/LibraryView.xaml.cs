@@ -17,10 +17,12 @@ public partial class LibraryView : UserControl
     private Func<string, bool>? switchProfile;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? scan, query;
+    private FolderWatcher? watcher;
+    private readonly HashSet<string> queuedRoots = new(StringComparer.OrdinalIgnoreCase);
     private LibraryCard[] cards = [];
     private LibraryTile[] tiles = [];
     private LibraryTile? selected;
-    private bool initialized, refreshing, disposed, loadedOnce;
+    private bool initialized, refreshing, disposed;
     private const string AllFolders = "";
 
     internal event Func<string, Task>? PlayRequested;
@@ -35,7 +37,7 @@ public partial class LibraryView : UserControl
         SortPicker.SelectedIndex = 0;
         SizeChanged += (_, e) => { if (Math.Abs(e.PreviousSize.Width - e.NewSize.Width) > 40) Rebuild(); };
         Unloaded += (_, _) => { };
-        Dispatcher.ShutdownStarted += (_, _) => { disposed = true; lifetime.Cancel(); scan?.Cancel(); query?.Cancel(); };
+        Dispatcher.ShutdownStarted += (_, _) => { disposed = true; lifetime.Cancel(); scan?.Cancel(); query?.Cancel(); watcher?.Dispose(); };
     }
 
     internal void Attach(History history, Preferences prefs, ThumbnailCache cache, Func<string, bool> profileSwitch)
@@ -48,17 +50,31 @@ public partial class LibraryView : UserControl
         (prefs.LibraryGrid ? GridMode : ListMode).IsChecked = true;
         refreshing = false;
         LoadProfiles();
+        watcher = new FolderWatcher(recursive: true, TimeSpan.FromSeconds(3));
+        watcher.Changed += roots => _ = Scan(roots);
+        watcher.Watch(prefs.Folders);
         initialized = true;
     }
 
     internal async void OnShown()
     {
         if (!initialized) return;
-        if (!loadedOnce) { loadedOnce = true; await Reload(); }
-        else await Reload();
+        await Reload();
+        // Incremental: unchanged files are skipped, so this only picks up new or changed videos.
+        await Scan(preferences.Folders);
     }
 
     internal void AddFolder() => AddFolderClicked(this, new RoutedEventArgs());
+
+    /// <summary>Saves the folder in the library (if needed), selects it and scans it, subfolders included.</summary>
+    internal async Task OpenFolder(string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (!Register(path)) return;
+        RefreshFolders();
+        SelectFolder(path);
+        await Scan([path]);
+    }
 
     internal void SelectFolder(string folder)
     {
@@ -206,12 +222,7 @@ public partial class LibraryView : UserControl
     // ---------------- folders ----------------
     private async void AddFolderClicked(object sender, RoutedEventArgs e)
     {
-        var path = PickFolder();
-        if (path is null) return;
-        if (!Register(path)) return;
-        RefreshFolders();
-        SelectFolder(path);
-        await Scan([path]);
+        if (PickFolder() is { } path) await OpenFolder(path);
     }
 
     private async void ScanSelected(object sender, RoutedEventArgs e) => await Scan(SelectedRoot is { } root ? [root] : preferences.Folders);
@@ -250,7 +261,7 @@ public partial class LibraryView : UserControl
     {
         var previous = preferences.Folders;
         preferences.Folders = folders;
-        if (TrySave()) return true;
+        if (TrySave()) { watcher?.Watch(folders); return true; }
         preferences.Folders = previous;
         return false;
     }
@@ -263,7 +274,8 @@ public partial class LibraryView : UserControl
 
     private async Task Scan(string[] roots)
     {
-        if (scan is not null || roots.Length == 0 || database is null) return;
+        if (roots.Length == 0 || database is null) return;
+        if (scan is not null) { queuedRoots.UnionWith(roots); return; } // run after the current scan, never drop it
         using var work = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         scan = work;
         ScanStatus.Text = "Đang quét…";
@@ -301,6 +313,12 @@ public partial class LibraryView : UserControl
             }
         }
         if (!disposed) { await Reload(); LibraryChanged?.Invoke(); }
+        if (!disposed && scan is null && queuedRoots.Count > 0)
+        {
+            var next = queuedRoots.ToArray();
+            queuedRoots.Clear();
+            await Scan(next);
+        }
     }
 
     private async Task Reconnect(string oldRoot)

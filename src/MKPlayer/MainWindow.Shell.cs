@@ -83,7 +83,7 @@ public partial class MainWindow
             ("Ctrl + Alt + ← →", "Tua 1 phút"), ("Ctrl + Shift + Alt + ← →", "Tua 10 phút"), ("↑ ↓ / lăn chuột", "Âm lượng"),
             ("M", "Tắt / bật tiếng"), ("N / P", "Tập tiếp / tập trước"), ("F11, F, nhấp đúp", "Toàn màn hình"), ("Esc", "Thoát toàn màn hình, cửa sổ nhỏ hoặc tập trung"),
             ("Ctrl + T", "Luôn trên cùng"), ("Ctrl + F", "Chế độ tập trung"), ("Ctrl + I", "Cửa sổ nhỏ"), ("Ctrl + L", "Danh sách tập"),
-            ("Ctrl + O / Ctrl + Shift + O", "Mở video / mở thư mục"), ("Ctrl + S", "Chụp ảnh khung hình"), ("Ctrl + 1 / 2 / 3 / ,", "Trang chủ / Thư viện / Trình phát / Cài đặt"),
+            ("Ctrl + O / Ctrl + Shift + O", "Mở video / chọn thư mục"), ("Ctrl + S", "Chụp ảnh khung hình"), ("Ctrl + 1 / 2 / 3 / ,", "Trang chủ / Thư viện / Trình phát / Cài đặt"),
             ("Alt + ←", "Về thư viện từ trình phát"), ("F1", "Bảng này")
         };
         var grid = new Grid { Margin = new Thickness(20) };

@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, EpisodeEdit> episodeEdits = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> missingFiles = new(StringComparer.OrdinalIgnoreCase);
     private string[] folderFiles = [], relatedFiles = [];
+    private readonly FolderWatcher playingFolder = new(recursive: false, TimeSpan.FromSeconds(1.5));
+    private List<CatalogMedia> catalog = [];
     private readonly EndOfFileGate eofGate = new();
     private bool pendingEof, completionAtEof, resumeAfterEarlyEnd;
     private double durationCandidate = double.NaN;
@@ -38,7 +40,6 @@ public partial class MainWindow : Window
     private double? resume;
     private bool ready, dragging, updating, paused, resumePending, dirty, fullscreen, muted, pauseOnLoad, keyframeSeek, protectResumeProgress;
     private long generation;
-    private CancellationTokenSource? openingScan;
     private string? lastPlaybackError;
     private string SeekPhase => engine is null ? "Chờ mở tệp" : !ready ? "Đang tải" :
         seek.TimedOut ? "Chờ phản hồi tua" : seek.InFlight.HasValue ? "Đang tua" :
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
                 ? preferences.WatchProfile : History.DefaultProfile;
             foreach (var item in database.List()) history.TryAdd(item.Path, item);
             foreach (var edit in database.EpisodeEdits()) episodeEdits[edit.Key] = edit.Value;
+            catalog = database.Catalog();
         }
         catch (Exception e) { Error("Không đọc được lịch sử xem.", e); }
 
@@ -129,6 +131,8 @@ public partial class MainWindow : Window
             else if (preferences.RescanOnStart) LibraryPage.ScanAllInBackground();
         };
         Closing += ClosePlayer;
+        // New downloads in the playing folder show up in the episode list without reopening the video.
+        playingFolder.Changed += changed => { if (current is not null) _ = Discover(current, generation); };
         Episodes.ContextMenu = new ContextMenu();
         Episodes.ContextMenu.Opened += (_, _) => EpisodeMenu();
     }
@@ -146,21 +150,16 @@ public partial class MainWindow : Window
     private async Task OpenPath(string path, bool? restart = null)
     {
         autoAdvance?.Cancel();
-        openingScan?.Cancel();
         var request = ++generation;
         try
         {
             path = Path.GetFullPath(path);
             if (Directory.Exists(path))
             {
-                using var scan = new CancellationTokenSource();
-                openingScan = scan;
-                string[] found;
-                try { found = await Task.Run(() => MediaFiles.Discover(path, scan.Token), scan.Token); }
-                finally { if (openingScan == scan) openingScan = null; }
-                if (request != generation) return;
-                if (found.Length == 0) { Status.Text = "Thư mục không có video hỗ trợ."; return; }
-                path = found.FirstOrDefault(p => !history.TryGetValue(p, out var progress) || !progress.Watched(preferences.Completion)) ?? found[0];
+                // One folder flow everywhere: save it in the library, scan subfolders too, let the user pick.
+                ShowPage(Page.Library);
+                await LibraryPage.OpenFolder(path);
+                return;
             }
 
             var file = new FileInfo(path);
@@ -237,6 +236,7 @@ public partial class MainWindow : Window
             ApplySidebar();
             Refresh();
             _ = Discover(path, request);
+            playingFolder.Watch([Path.GetDirectoryName(path)!]);
             if (restart == true) saved = saved is null ? null : saved with { Position = 0 };
             if (restart == false && saved is { Position: > 0 } && saved.Position < saved.Duration) resume = saved.Position;
         }
@@ -358,6 +358,13 @@ public partial class MainWindow : Window
                 if (ev.Id == 3 && ev.Request == MpvEngine.SeekPositionRequest)
                 {
                     waitingSeekPosition = false;
+                    if (seek.CanConfirm && seek.InFlight is double requestedTarget && ev.Position is double actual &&
+                        SeekState.Valid(actual, duration) && SeekState.FellShort(requestedTarget, actual, activeKeyframeSeek))
+                    {
+                        Save();
+                        PlaybackInterrupted($"Không đọc được mốc {SeekState.Format(requestedTarget)}; bộ phát chỉ tới {SeekState.Format(actual)}. Tệp có thể thiếu dữ liệu hoặc lỗi chỉ mục. Bấm Phát để trở lại vị trí đã lưu.");
+                        return;
+                    }
                     if (seek.CanConfirm && ev.Position is double sample && SeekState.Valid(sample, duration)
                         && (sample > 0 || seek.InFlight <= .5 || activeKeyframeSeek))
                     {
@@ -375,15 +382,14 @@ public partial class MainWindow : Window
                 {
                     errorPath = current;
                     Save();
-                    Release();
-                    Refresh();
-                    Status.Text = lastPlaybackError = $"Không phát được video (libmpv {ev.Error}).";
+                    PlaybackInterrupted($"Không phát được video (libmpv {ev.Error}). Bấm Phát để thử lại vị trí đã lưu.");
                     return;
                 }
                 if (ev.Reason == 0 && ready && eofGate.Accept(player))
                 {
                     pendingEof = true;
-                    completionAtEof = !loopEnabled && !seek.Busy && !resumePending && SeekState.IsExpectedEnd(position, duration);
+                    completionAtEof = !loopEnabled && !resumePending &&
+                        SeekState.CompletesAt(seek.Requested ?? seek.InFlight, player.ObservedNumber("time-pos"), position, duration);
                     if (Save(completionAtEof)) FinishEof();
                     return;
                 }
@@ -516,16 +522,29 @@ public partial class MainWindow : Window
         var wasSeeking = seek.Busy || resumePending;
         var advance = completed && preferences.AutoNext && !dragging
             && Stopwatch.GetElapsedTime(lastInteraction).TotalSeconds > 2;
-        Release();
-        Refresh();
         if (!completed)
         {
-            resumeAfterEarlyEnd = true;
-            Status.Text = lastPlaybackError = wasSeeking
-                ? "Tệp kết thúc trước khi xác nhận mốc tua. Bấm Phát để trở lại vị trí đã lưu."
-                : "Tệp kết thúc trước thời lượng khai báo. Đã giữ lại tiến độ.";
+            PlaybackInterrupted(wasSeeking
+                ? "Tệp kết thúc trước mốc tua, có thể thiếu dữ liệu hoặc lỗi chỉ mục. Bấm Phát để trở lại vị trí đã lưu."
+                : "Tệp kết thúc trước thời lượng khai báo, có thể thiếu dữ liệu. Đã giữ tiến độ; bấm Phát để thử lại.");
+            return;
         }
-        else if (advance) _ = AutoAdvance();
+        // Stay on the player with the folder list instead of dropping to an empty screen.
+        Release(keepPresentation: true);
+        EmptyTitle.Text = "Đã xem hết video";
+        EmptyHint.Text = "Bấm Phát để xem lại từ đầu, hoặc chọn video khác trong danh sách.";
+        Refresh();
+        if (advance) _ = AutoAdvance();
+    }
+
+    private void PlaybackInterrupted(string message)
+    {
+        Release(keepPresentation: true);
+        resumeAfterEarlyEnd = true;
+        EmptyTitle.Text = "Không đọc được đoạn video này";
+        EmptyHint.Text = message;
+        Status.Text = lastPlaybackError = message;
+        Refresh();
     }
 
     private bool Save(bool eof = false, bool checkpoint = false)
@@ -560,7 +579,7 @@ public partial class MainWindow : Window
         return item;
     }
 
-    private void Release()
+    private void Release(bool keepPresentation = false)
     {
         ResetTimelineExtras();
         ready = pendingEof = false;
@@ -570,9 +589,22 @@ public partial class MainWindow : Window
         resumePending = dragging = false;
         Timeline.IsEnabled = false;
         Timeline.Tag = null;
-        Timeline.Value = 0;
-        Clock.Text = DurationText.Text = "–:–:–";
-        duration = position = double.NaN;
+        resumeAfterEarlyEnd = false;
+        if (keepPresentation)
+        {
+            if (!SeekState.Valid(position, duration) && saved is not null)
+            { position = saved.Position; duration = saved.Duration; }
+            Timeline.Maximum = double.IsFinite(duration) && duration > 0 ? duration : 1;
+            Timeline.Value = double.IsFinite(position) ? position : 0;
+            Clock.Text = SeekState.Format(position);
+            DurationText.Text = SeekState.Format(duration);
+        }
+        else
+        {
+            Timeline.Value = 0;
+            Clock.Text = DurationText.Text = "–:–:–";
+            duration = position = double.NaN;
+        }
         SetPlayGlyph(true);
         StopAmbient();
         if (Timeline.IsMouseCaptured) Timeline.ReleaseMouseCapture();
@@ -585,7 +617,9 @@ public partial class MainWindow : Window
             host = null;
         }
         Empty.Visibility = Visibility.Visible;
-        MediaTitle.Text = "Chưa mở video";
+        if (!keepPresentation) MediaTitle.Text = "Chưa mở video";
+        EmptyTitle.Text = "Chưa có video đang phát";
+        EmptyHint.Text = "Mở một video, kéo thả tệp vào đây hoặc chọn từ thư viện.";
         activeSkip = null;
         SkipButton.Visibility = Visibility.Collapsed;
         Controls.Visibility = Visibility.Visible;
@@ -615,10 +649,10 @@ public partial class MainWindow : Window
             return;
         }
         ++generation;
-        openingScan?.Cancel();
         timer.Stop();
         videoDiagnostics?.Stop();
         autoAdvance?.Cancel();
+        playingFolder.Dispose();
 
         preferences.Volume = Volume.Value;
         ThemeEngine.StopCycle();
@@ -765,10 +799,10 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog { Filter = "Video|" + string.Join(";", MediaFiles.Extensions.Split(';').Select(x => "*" + x)) };
         if (dialog.ShowDialog(this) == true) await OpenPath(dialog.FileName);
     }
-    private async void OpenFolder(object sender, RoutedEventArgs e)
+    private void OpenFolder(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog();
-        if (dialog.ShowDialog(this) == true) await OpenPath(dialog.FolderName);
+        ShowPage(Page.Library);
+        LibraryPage.AddFolder();
     }
     private async void ChooseEpisode(object sender, MouseButtonEventArgs e) { if (Episodes.SelectedItem is Episode item) await OpenPath(item.Path); }
     private async void EpisodeKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter && Episodes.SelectedItem is Episode item) await OpenPath(item.Path); }
@@ -799,7 +833,7 @@ public partial class MainWindow : Window
         }
         else Command("cycle", "pause");
     }
-    private void Stop(object sender, RoutedEventArgs e) { autoAdvance?.Cancel(); openingScan?.Cancel(); if (!Save(pendingEof && completionAtEof, checkpoint: true)) return; ++generation; Release(); Status.Text = "Đã dừng"; }
+    private void Stop(object sender, RoutedEventArgs e) { autoAdvance?.Cancel(); if (!Save(pendingEof && completionAtEof, checkpoint: true)) return; ++generation; Release(); Status.Text = "Đã dừng"; }
     private void VolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (engine is not null) Command("set", "volume", e.NewValue.ToString(CultureInfo.InvariantCulture));

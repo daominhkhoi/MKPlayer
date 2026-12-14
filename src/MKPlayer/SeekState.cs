@@ -38,6 +38,14 @@ internal sealed class SeekState
     public static bool IsExpectedEnd(double position, double duration) =>
         Valid(position, duration) && duration - position <= Math.Clamp(duration * .01, .5, 5);
 
+    // EOF during a seek counts as completion only if the decoder really reached the end (truncated files stop short).
+    public static bool CompletesAt(double? seekTarget, double observed, double position, double duration) =>
+        IsExpectedEnd(seekTarget.HasValue ? observed : position, duration);
+
+    // An exact seek may advance during playback, but must not land far before its target.
+    public static bool FellShort(double target, double actual, bool keyframes) =>
+        !keyframes && double.IsFinite(target) && double.IsFinite(actual) && target - actual > 5;
+
     public static bool CanPersist(double position, double duration, double previous, bool restoring, bool explicitZero) =>
         !restoring && Valid(position, duration) && (position > 0 || previous <= 0 || explicitZero);
 

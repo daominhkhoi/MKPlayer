@@ -26,7 +26,7 @@ MK Player trước đây có tên **NEXUS Player**. Ở lần mở đầu tiên,
 | N / P | Tập tiếp / tập trước |
 | F11, F, nhấp đúp | Toàn màn hình (Esc để thoát) |
 | Ctrl+T · Ctrl+F · Ctrl+I · Ctrl+L | Luôn trên cùng · Tập trung · Cửa sổ nhỏ · Danh sách tập |
-| Ctrl+O · Ctrl+Shift+O · Ctrl+S | Mở video · Mở thư mục · Chụp khung hình |
+| Ctrl+O · Ctrl+Shift+O · Ctrl+S | Mở video · Chọn thư mục · Chụp khung hình |
 | Ctrl+1/2/3/, · F1 | Chuyển trang · Trợ giúp |
 
 ## Dữ liệu

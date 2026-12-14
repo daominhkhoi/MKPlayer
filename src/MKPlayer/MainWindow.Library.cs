@@ -16,6 +16,7 @@ public partial class MainWindow
             foreach (var item in recent) history.TryAdd(item.Path, item);
             episodeEdits.Clear();
             foreach (var edit in edits) episodeEdits[edit.Key] = edit.Value;
+            catalog = database.Catalog();
             RebuildEpisodes();
             Refresh();
             RefreshHome();
@@ -38,14 +39,15 @@ public partial class MainWindow
             return false;
         }
         autoAdvance?.Cancel();
-        openingScan?.Cancel();
         ++generation;
         Release();
         current = null;
         saved = null;
         files = folderFiles = relatedFiles = [];
+        playingFolder.Watch([]);
         recentView = false;
         MediaTitle.Text = "Chưa mở video";
+        ApplySidebar();
         database.ProfileId = id;
         history.Clear();
         ReloadWatchHistory();

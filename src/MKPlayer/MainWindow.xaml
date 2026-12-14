@@ -176,8 +176,8 @@
                     <Border x:Name="Empty" Background="{DynamicResource HomeBrush}">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
                             <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="44" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,12"/>
-                            <TextBlock Text="Chưa có video đang phát" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Mở một video, kéo thả tệp vào đây hoặc chọn từ thư viện." Style="{StaticResource Caption}" FontSize="13" TextAlignment="Center" Margin="0,6,0,16"/>
+                            <TextBlock x:Name="EmptyTitle" Text="Chưa có video đang phát" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="EmptyHint" Text="Mở một video, kéo thả tệp vào đây hoặc chọn từ thư viện." Style="{StaticResource Caption}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,16"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Button Style="{StaticResource AccentButton}" Tag="&#xE8E5;" Content="Mở video" Click="OpenVideo"
                                         local:Help.Text="Mở video|Chọn một tệp video trên máy.|Ctrl+O"/>

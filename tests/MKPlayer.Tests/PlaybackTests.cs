@@ -214,6 +214,66 @@ public sealed class PlaybackTests
         Assert.Equal("yes", engine.Read("pause"));
     }
 
+    [SkippableMediaTheory]
+    [InlineData("アニメ - Tập 02.mkv")]
+    public void TruncatedMediaCannotConfirmAnUnavailableSeek(string name)
+    {
+        var source = Path.Combine(Environment.GetEnvironmentVariable("MK_TEST_MEDIA")!, name);
+        var path = Path.Combine(Path.GetTempPath(), $"mk-truncated-{Guid.NewGuid():N}.mkv");
+        try
+        {
+            var bytes = File.ReadAllBytes(source);
+            File.WriteAllBytes(path, bytes[..(bytes.Length / 2)]);
+            using var engine = new MpvEngine(0, false);
+            engine.Command("loadfile", path);
+            WaitFor(engine, 8);
+            var duration = engine.Number("duration");
+            Assert.True(duration > 25);
+            var target = duration - 1;
+            engine.Seek(target);
+            var deadline = Stopwatch.StartNew();
+            while (deadline.Elapsed < TimeSpan.FromSeconds(15))
+            {
+                var ev = engine.Poll();
+                if (ev.Id == 7)
+                {
+                    Assert.False(SeekState.IsExpectedEnd(engine.Number("time-pos"), duration));
+                    Assert.False(SeekState.CompletesAt(target, engine.ObservedNumber("time-pos"), 0, duration));
+                    return;
+                }
+                if (ev.Id == 21 && SeekState.FellShort(target, engine.Number("time-pos"), false)) return;
+                if (ev.Id == 0) Thread.Sleep(10);
+            }
+            Assert.Fail("Unavailable seek was not detected.");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [SkippableMediaTheory]
+    [InlineData("アニメ - Tập 02.mkv")]
+    public void SeekingIntoTheLastSecondsOfHealthyMediaCompletesIt(string name)
+    {
+        using var engine = new MpvEngine(0, false);
+        engine.Command("loadfile", Path.Combine(Environment.GetEnvironmentVariable("MK_TEST_MEDIA")!, name));
+        WaitFor(engine, 8);
+        var duration = engine.Number("duration");
+        var target = duration - 1;
+        engine.Command("set", "pause", "no");
+        engine.Seek(target);
+        var deadline = Stopwatch.StartNew();
+        while (deadline.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            var ev = engine.Poll();
+            if (ev.Id == 7)
+            {
+                Assert.True(SeekState.CompletesAt(target, engine.ObservedNumber("time-pos"), 0, duration));
+                return;
+            }
+            if (ev.Id == 0) Thread.Sleep(10);
+        }
+        Assert.Fail("Healthy media did not reach its end.");
+    }
+
     private static MediaEvent WaitFor(IMediaEngine engine, int id, bool allowExpectedError = false)
     {
         var timeout = Stopwatch.StartNew();

@@ -109,6 +109,32 @@ public sealed class RegressionTests
         Assert.True(SeekState.IsExpectedEnd(5349, 5350.4));
     }
 
+    [Theory]
+    [InlineData(3600, 2824.363, false, true)]
+    [InlineData(4800, 2824.363, false, true)]
+    [InlineData(3600, 0, false, true)]
+    [InlineData(0, 0, false, false)]
+    [InlineData(3600, 3599.9, false, false)]
+    [InlineData(3600, 3608, false, false)]
+    [InlineData(3600, 3590, true, false)]
+    [InlineData(3600, double.NaN, false, false)]
+    public void DetectsExactSeekLandingBeforeTarget(double target, double actual, bool keyframes, bool failed)
+    {
+        Assert.Equal(failed, SeekState.FellShort(target, actual, keyframes));
+    }
+
+    [Theory]
+    [InlineData(null, double.NaN, 3599, 3600, true)]      // natural end
+    [InlineData(null, double.NaN, 1800, 3600, false)]     // ended early
+    [InlineData(3599.0, 3599.5, 100, 3600, true)]         // clicked near the end, file reached it
+    [InlineData(3599.0, 1800, 100, 3600, false)]          // clicked near the end, file truncated
+    [InlineData(3599.0, double.NaN, 100, 3600, false)]
+    [InlineData(29.023, 29.833, 10, 30.023, true)]        // short clip: last-second click
+    public void EndOfFileCompletesOnlyWhenTheFileReallyReachedTheEnd(double? target, double observed, double position, double duration, bool completed)
+    {
+        Assert.Equal(completed, SeekState.CompletesAt(target, observed, position, duration));
+    }
+
     [Fact]
     public void LongTimeFormattingUsesTotalHours()
     {
