@@ -27,3 +27,11 @@
 - Ảnh thu nhỏ cho thư mục ở Trang chủ và Thư viện, ảnh cho mục "Mới thêm vào thư viện"; mục này giờ lấy video mới tìm thấy trong thư mục, kèm số video và giờ quét.
 - Thư viện dễ dùng hơn: nút có chữ, gộp hai nút quét, "Kết nối lại" chỉ hiện khi thư mục mất, nút ▶ trên thẻ phim, thông báo trống đúng ngữ cảnh.
 - Hết video không còn văng ra màn hình trống: giữ trình phát và danh sách tập, bấm Phát để xem lại. Tua vào mấy giây cuối được tính là xem xong thay vì báo tệp hỏng.
+
+## 2.3.0
+
+- Tự cập nhật trong ứng dụng: khi mở app, MK Player kiểm tra bản mới trên GitHub và hiện banner "Có bản mới" ở Trang chủ. Bấm Cập nhật để tải bộ cài, kiểm tra mã SHA-256 rồi cài đè; app tự đóng, cài xong tự mở lại, dữ liệu giữ nguyên.
+- Cài đặt › Giới thiệu: bật/tắt tự kiểm tra bản cập nhật và nút "Kiểm tra cập nhật ngay".
+- Bộ cài có tùy chọn mở MK Player sau khi cài.
+- Mỗi bản phát hành kèm `update.json` (phiên bản, dung lượng, SHA-256) do `scripts/package.ps1` tạo.
+- Sửa: hết video khi máy bận không còn bị báo nhầm là tệp hỏng.

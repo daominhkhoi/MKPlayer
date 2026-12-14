@@ -252,6 +252,7 @@ internal sealed class Preferences
     public bool SidebarOpen { get; set; } = true;
     public bool LibraryGrid { get; set; } = true;
     public bool RescanOnStart { get; set; } = true;
+    public bool CheckUpdates { get; set; } = true;
     public int TooltipDelay { get; set; } = 450;
     public Dictionary<string, MediaKind> FolderKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, long> FolderScans { get; set; } = new(StringComparer.OrdinalIgnoreCase);

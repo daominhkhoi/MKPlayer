@@ -398,6 +398,11 @@ public partial class SettingsView : UserControl
         Body.Children.Add(brand);
         Caption($"Phiên bản {version} · Tác giả: Minh Khôi (MK) · Trình phát video ngoại tuyến cho Windows · libmpv (LGPL) · SQLite");
         Caption("Trước đây có tên NEXUS Player. Dữ liệu cũ được tự chuyển sang thư mục MK Player ở lần mở đầu tiên; thư mục cũ được giữ nguyên.");
+        Heading("Cập nhật");
+        SwitchRow("Tự kiểm tra bản cập nhật", "Khi mở ứng dụng, hỏi GitHub xem có bản mới không. Chỉ đọc trang phát hành, không gửi dữ liệu của bạn.",
+            P.CheckUpdates, v => { P.CheckUpdates = v; Save(); });
+        Body.Children.Add(Button("Kiểm tra cập nhật ngay", "", false, () => _ = host!.CheckForUpdates(manual: true),
+            "Kiểm tra cập nhật|Có bản mới thì Trang chủ hiện nút Cập nhật."));
         Heading("Dữ liệu");
         Caption($"Lịch sử, tiến độ và cài đặt lưu tại: {MainWindow.DataFolder}");
         var row = new WrapPanel();

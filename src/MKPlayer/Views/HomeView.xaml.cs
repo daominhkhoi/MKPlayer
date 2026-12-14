@@ -19,6 +19,19 @@ public partial class HomeView : UserControl
     }
 
     internal ThumbnailCache? Thumbnails { get; set; }
+    internal event Action? UpdateRequested, UpdateNotesRequested;
+
+    internal void ShowUpdate(UpdateInfo? info, string? progress = null)
+    {
+        UpdateBanner.Visibility = info is null ? Visibility.Collapsed : Visibility.Visible;
+        if (info is null) return;
+        UpdateTitle.Text = $"Có bản mới: MK Player {info.Version.ToString(3)}";
+        UpdateDetail.Text = progress ?? $"Bạn đang dùng {Updater.Current.ToString(3)} · tải {info.Size / 1048576.0:0} MB · giữ nguyên thư viện và tiến độ xem";
+        UpdateButton.IsEnabled = progress is null;
+    }
+
+    private void UpdateClicked(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
+    private void UpdateNotesClicked(object sender, RoutedEventArgs e) => UpdateNotesRequested?.Invoke();
 
     public HomeView() => InitializeComponent();
 

@@ -129,6 +129,7 @@ public partial class MainWindow : Window
             var arguments = Environment.GetCommandLineArgs();
             if (arguments.Length > 1) await OpenPath(arguments[1]);
             else if (preferences.RescanOnStart) LibraryPage.ScanAllInBackground();
+            if (preferences.CheckUpdates) await CheckForUpdates(manual: false);
         };
         Closing += ClosePlayer;
         // New downloads in the playing folder show up in the episode list without reopening the video.
@@ -389,7 +390,7 @@ public partial class MainWindow : Window
                 {
                     pendingEof = true;
                     completionAtEof = !loopEnabled && !resumePending &&
-                        SeekState.CompletesAt(seek.Requested ?? seek.InFlight, player.ObservedNumber("time-pos"), position, duration);
+                        SeekState.CompletesAt(seek.Requested ?? seek.InFlight, player.LastDecodedPosition, position, duration);
                     if (Save(completionAtEof)) FinishEof();
                     return;
                 }
@@ -653,6 +654,7 @@ public partial class MainWindow : Window
         videoDiagnostics?.Stop();
         autoAdvance?.Cancel();
         playingFolder.Dispose();
+        updateLifetime.Cancel();
 
         preferences.Volume = Volume.Value;
         ThemeEngine.StopCycle();

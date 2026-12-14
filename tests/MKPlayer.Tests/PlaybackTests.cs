@@ -238,7 +238,7 @@ public sealed class PlaybackTests
                 if (ev.Id == 7)
                 {
                     Assert.False(SeekState.IsExpectedEnd(engine.Number("time-pos"), duration));
-                    Assert.False(SeekState.CompletesAt(target, engine.ObservedNumber("time-pos"), 0, duration));
+                    Assert.False(SeekState.CompletesAt(target, engine.LastDecodedPosition, 0, duration));
                     return;
                 }
                 if (ev.Id == 21 && SeekState.FellShort(target, engine.Number("time-pos"), false)) return;
@@ -266,7 +266,7 @@ public sealed class PlaybackTests
             var ev = engine.Poll();
             if (ev.Id == 7)
             {
-                Assert.True(SeekState.CompletesAt(target, engine.ObservedNumber("time-pos"), 0, duration));
+                Assert.True(SeekState.CompletesAt(target, engine.LastDecodedPosition, 0, duration));
                 return;
             }
             if (ev.Id == 0) Thread.Sleep(10);

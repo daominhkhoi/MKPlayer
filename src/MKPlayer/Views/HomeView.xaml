@@ -29,7 +29,7 @@
             <StackPanel Margin="36,30,24,30" MaxWidth="1400" HorizontalAlignment="Left">
                 <!-- Hero -->
                 <DockPanel Margin="0,0,0,8">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,20,0,0">
                         <Button Style="{StaticResource AccentButton}" Tag="&#xE8E5;" Content="Mở video" Click="OpenVideo"
                                 local:Help.Text="Mở video nhanh|Chọn một tệp MP4, MKV… và phát ngay.|Ctrl+O"/>
                         <Button Tag="&#xE8B7;" Content="Chọn thư mục" Click="OpenFolder" Margin="0"
@@ -42,6 +42,22 @@
                         </StackPanel>
                         <TextBlock x:Name="Greeting" Text="Chào mừng trở lại" Style="{StaticResource PageTitle}" FontSize="30"/>
                         <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0"/>
+                        <Border x:Name="UpdateBanner" Style="{StaticResource Card}" Padding="14,10" Margin="0,14,0,0" HorizontalAlignment="Left" Visibility="Collapsed"
+                                AutomationProperties.LiveSetting="Polite">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                                    <Button Content="Xem thay đổi" Click="UpdateNotesClicked" Margin="0,0,8,0"
+                                            local:Help.Text="Xem thay đổi|Mở trang phát hành trên GitHub."/>
+                                    <Button x:Name="UpdateButton" Style="{StaticResource AccentButton}" Tag="&#xE896;" Content="Cập nhật" Click="UpdateClicked" Margin="0"
+                                            local:Help.Text="Cập nhật|Tải bộ cài, kiểm tra mã SHA-256 rồi cài đè. Dữ liệu được giữ nguyên."/>
+                                </StackPanel>
+                                <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="UpdateTitle" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="UpdateDetail" Style="{StaticResource Caption}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
                 </DockPanel>
 

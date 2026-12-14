@@ -13,6 +13,8 @@ internal interface IMediaEngine : IDisposable
     AmbientFrame? SampleFrame(int width, int height);
     double ObservedNumber(string property);
     bool? ObservedFlag(string property);
+    /// <summary>Last finite time-pos the decoder reported; survives mpv clearing time-pos just before END_FILE.</summary>
+    double LastDecodedPosition { get; }
 }
 
 /// <summary>Tiny BGRA frame (premultiplied-free, alpha 255) used to paint the ambient background.</summary>
@@ -96,6 +98,7 @@ internal sealed class MpvEngine : IMediaEngine
     }
 
     public double ObservedNumber(string property) => observed.GetValueOrDefault(property, double.NaN);
+    public double LastDecodedPosition { get; private set; } = double.NaN;
     public bool? ObservedFlag(string property) => observed.TryGetValue(property, out var value) ? value != 0 : null;
 
     public void RequestSeekPosition() => Check(mpv_get_property_async(handle, SeekPositionRequest, "time-pos", 5));
@@ -108,7 +111,11 @@ internal sealed class MpvEngine : IMediaEngine
             var property = Marshal.PtrToStructure<NativeProperty>(result.Data);
             if (Marshal.PtrToStringUTF8(property.Name) is { } name)
             {
-                if (property.Format == 5 && property.Data != 0) observed[name] = Marshal.PtrToStructure<double>(property.Data);
+                if (property.Format == 5 && property.Data != 0)
+                {
+                    observed[name] = Marshal.PtrToStructure<double>(property.Data);
+                    if (name == "time-pos" && double.IsFinite(observed[name])) LastDecodedPosition = observed[name];
+                }
                 else if (property.Format == 3 && property.Data != 0) observed[name] = Marshal.ReadInt32(property.Data);
                 else observed.Remove(name);
             }
